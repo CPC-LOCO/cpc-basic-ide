@@ -103,6 +103,22 @@ public class TapeQuietTests
         Assert.Equal(new[] { "CHARGE", "CHARGE.BIN", "IMAGE" }, result.Tape!.FileNames);
     }
 
+    // D226 : le chargeur BASIC de la cassette charge le programme par LOAD"!NOM.BIN" ; celui de la disquette ne change pas
+    [Fact]
+    public void Le_chargeur_de_la_cassette_charge_le_programme_sans_messages()
+    {
+        CompileResult result = Compiler.CompileToDisk("10 PRINT \"A\"", "jeu");
+        static bool Has(byte[] data, string text)
+        {
+            byte[] wanted = Encoding.ASCII.GetBytes(text);
+            return Enumerable.Range(0, data.Length - wanted.Length + 1).Any(i => data.AsSpan(i, wanted.Length).SequenceEqual(wanted));
+        }
+
+        Assert.True(Has(result.Tape!.ToCdtBytes(), "\"!JEU.BIN\""));
+        Assert.True(Has(result.Disk!.ToDskBytes(), "\"JEU.BIN\""));
+        Assert.False(Has(result.Disk!.ToDskBytes(), "!JEU.BIN"));
+    }
+
     [Fact]
     public void Sur_la_cartouche_le_point_d_exclamation_est_accepte()
     {

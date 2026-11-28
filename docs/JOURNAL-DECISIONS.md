@@ -1765,6 +1765,13 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Deux fautes corrigées pendant le travail : l'étiquette DEBUT existait déjà dans le système (renommée MOLDEB) ; l'adresse choisie d'abord (&BEF8) était sous la pile du mini-Z80 des tests (&BF00) : variables mises en &BE3A et &BE3C, libres, après celles de TIME.
 - Tests : 2216 (`AcceptTests.cs` : la molette avec un groupe permis, le module seulement pour la cartouche).
 
+## D226 : chargeur de la cassette silencieux (28 nov. 2026) (suite de D224 ; choix de l'utilisateur : « 5 », puis « toujours silencieux » ; Validé le 28 nov. 2026 : 2217 tests réussis ; examples\pause.cdt : « ok ça fonctionne »)
+
+- Sur la cassette, le chargeur BASIC charge le programme par `LOAD"!NOM.BIN"` : pas de « Press PLAY then any key » ni de « Loading NOM.BIN block 1 » ; la cassette continue de tourner. **Toujours**, sans réglage (choix de l'utilisateur, conseillé par Claude).
+- Question de l'utilisateur : et une erreur ? Réponse (documentation du firmware, pas vue dans un émulateur) : CAS NOISY n'enlève que les messages d'information ; les erreurs de lecture (« Read error a / b ») restent affichées.
+- Ne change pas : le chargeur de la disquette (pas de ces messages) ; les programmes sans chargeur. Le chargeur lui-même est lu par le RUN"" du joueur : `RUN"!"` le lit aussi sans messages (comme le vrai CPC).
+- Fait : `Compiler.cs` (une ligne). Test : `TapeQuietTests.cs` (2217 tests).
+
 ---
 
 ## Notes de fin de session (modèle)

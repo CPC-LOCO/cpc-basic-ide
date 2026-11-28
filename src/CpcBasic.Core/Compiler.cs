@@ -187,7 +187,8 @@ public static class Compiler
                 tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, LoadAddress, LoadAddress, tapeCode);
             else if (withLoader)
             {
-                byte[] loader = BasicLoader.Build($"{name}.BIN", LoadAddress - 1, LoadAddress);
+                // D226 : LOAD"!NOM.BIN" : le programme se charge sans messages (la cassette continue de tourner)
+                byte[] loader = BasicLoader.Build($"!{name}.BIN", LoadAddress - 1, LoadAddress);
                 tape.AddFile(name, AmsdosFileType.Basic, 0x0170, 0x0000, loader);   // D178 : RUN"" lit d'abord le chargeur
                 tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, LoadAddress, LoadAddress, code);
             }
