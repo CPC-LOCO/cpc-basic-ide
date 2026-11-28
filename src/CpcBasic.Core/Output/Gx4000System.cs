@@ -89,6 +89,9 @@ public static class Gx4000System
     /// </summary>
     public const int WheelLetter = 0xBE0A, WheelGroup = 0xBE0C, WheelShown = 0xBE10;
 
+    /// <summary>D225 : adresse du groupe des caractères permis par ACCEPT (0 : tous les groupes).</summary>
+    public const int WheelAllowed = 0xBE3A;
+
     /// <summary>
     /// Les groupes de la saisie à la manette (D184, schéma de l'utilisateur) : haut / bas changent de lettre dans le groupe
     /// (en restant appuyé, ça défile), tir 2 passe au groupe suivant, droite écrit la lettre, gauche efface, tir 1 valide.
@@ -4945,15 +4948,33 @@ public static class Gx4000System
                 POP DE
                 POP BC
                 RET
-        MOLINIT: LD HL,(&BE0A)
+        ; D225 : ACCEPT met en &BE3A l'adresse d'un groupe à part, ses caractères permis (0 : tous les groupes) ;
+        ; &BE3C garde la dernière valeur vue : quand elle change, la molette repart du début du bon groupe
+        MOLINIT: LD HL,(&BE3A)
+                LD DE,(&BE3C)
+                OR A
+                SBC HL,DE
+                JR Z,MOLI2
+                ADD HL,DE
+                LD (&BE3C),HL
+                CALL MOLDEB
+                JR MOLI3
+        MOLI2:  LD HL,(&BE0A)
                 LD A,H
                 OR L
                 RET NZ
                 LD HL,GROUPES
-                LD (&BE0A),HL
+        MOLI3:  LD (&BE0A),HL
                 LD (&BE0C),HL
                 LD A,1
-                LD (&BE12),A            ; première fois : A montré sans bouger
+                LD (&BE12),A            ; première fois : la première lettre est montrée sans bouger
+                RET
+        ; HL = premier groupe : celui d'ACCEPT, ou les groupes de la molette
+        MOLDEB: LD HL,(&BE3A)
+                LD A,H
+                OR L
+                RET NZ
+                LD HL,GROUPES
                 RET
         ; un passage : retenue = fini (A = caractère) ; sinon, pas fini
         MOLUN:  CALL MOLINIT
@@ -5027,7 +5048,7 @@ public static class Gx4000System
                 LD A,(HL)
                 CP &FF
                 JR NZ,MOLT2B
-                LD HL,GROUPES
+                CALL MOLDEB             ; après le dernier groupe : le premier (avec ACCEPT, le seul)
         MOLT2B: LD (&BE0C),HL
         MOLNOUV: LD (&BE0A),HL
                 XOR A

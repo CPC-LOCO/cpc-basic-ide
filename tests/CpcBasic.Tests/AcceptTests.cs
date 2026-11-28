@@ -6,6 +6,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using CpcBasic.Core;
+using CpcBasic.Core.Output;
 using CpcBasic.Core.Codegen;
 using CpcBasic.Core.Language;
 using Xunit;
@@ -115,6 +116,69 @@ public class AcceptTests
     public void Une_longueur_calculee_hors_des_limites_arrete_le_programme(string source)
     {
         Assert.Contains("Improper argument", Run(source, ""));
+    }
+
+    // ---------- sur la cartouche (D225) : la molette ne montre que les caractères permis ----------
+
+    static MiniZ80 Wheel()
+    {
+        var cpu = new MiniZ80 { UpperRomEnabled = false };
+        cpu.Load(Gx4000System.SystemCode(0, null, withInput: true), 0);
+        cpu.Memory[Gx4000System.Variables + 0x13] = 1;       // stylo 1, comme au démarrage
+        cpu.A = 1;
+        cpu.Call(Gx4000System.SetModeEntry);
+        return cpu;
+    }
+
+    static void Allow(MiniZ80 cpu, int address)
+    {
+        cpu.Memory[Gx4000System.WheelAllowed] = (byte)address;
+        cpu.Memory[Gx4000System.WheelAllowed + 1] = (byte)(address >> 8);
+    }
+
+    static void Step(MiniZ80 cpu, byte pad)
+    {
+        cpu.Ports[0xF449] = (byte)~pad;
+        cpu.Call(Gx4000System.WheelStepEntry);
+        cpu.Ports[0xF449] = 0xFF;
+        cpu.Call(Gx4000System.WheelStepEntry);                // on relâche
+    }
+
+    static char Proposed(MiniZ80 cpu) =>
+        (char)cpu.Memory[cpu.Memory[Gx4000System.WheelLetter] | cpu.Memory[Gx4000System.WheelLetter + 1] << 8];
+
+    [Fact]
+    public void Sur_la_cartouche_la_molette_ne_montre_que_les_caracteres_permis()
+    {
+        MiniZ80 cpu = Wheel();
+        "ON\0\xFF".Select(c => (byte)c).ToArray().CopyTo(cpu.Memory, 0x9000);
+        Allow(cpu, 0x9000);
+
+        Step(cpu, 0x02);                                      // première fois : O montré sans bouger
+        Assert.Equal('O', Proposed(cpu));
+        Step(cpu, 0x02);                                      // bas : N
+        Assert.Equal('N', Proposed(cpu));
+        Step(cpu, 0x02);                                      // bas après le dernier : O
+        Assert.Equal('O', Proposed(cpu));
+        Step(cpu, 0x20);                                      // tir 2 : pas d'autre groupe
+        Assert.Equal('O', Proposed(cpu));
+        Step(cpu, 0x01);                                      // haut au début : N
+        Assert.Equal('N', Proposed(cpu));
+
+        Allow(cpu, 0);                                        // INPUT ensuite : tous les groupes, depuis A
+        Step(cpu, 0x02);
+        Assert.Equal('A', Proposed(cpu));
+    }
+
+    [Fact]
+    public void Le_programme_de_la_cartouche_pose_puis_enleve_les_caracteres_permis()
+    {
+        AnalysisResult analysis = BasicAnalyzer.Analyze("10 ACCEPT \"ON\", R$:INPUT A$");
+        GeneratedProgram program = CodeGenerator.Generate(analysis.Program, 0x4000, CompilerOptions.Default with { Cartridge = true });
+        GeneratedProgram onCpc = CodeGenerator.Generate(analysis.Program, 0x4000);
+
+        Assert.Contains(RuntimeLibrary.AcceptWheelName, program.Modules);
+        Assert.DoesNotContain(RuntimeLibrary.AcceptWheelName, onCpc.Modules);
     }
 
     [Fact]

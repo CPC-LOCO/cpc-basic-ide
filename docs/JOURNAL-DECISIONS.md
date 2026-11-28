@@ -1758,6 +1758,13 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Tests : 2214 (`TapeQuietTests.cs`, 7 tests ; CAS NOISY dans le mini-Z80).
 - Exemple : `examples\silence.bas` (comme charge.bas, avec LOAD "!IMAGE").
 
+## D225 : ACCEPT sur la cartouche, la molette ne montre que les caractères permis (28 nov. 2026) (suite de D223 ; choix de l'utilisateur : « ACCEPT » ; Validé le 28 nov. 2026 : 2216 tests réussis ; examples\accept.cpr dans AMSpiriT, au clavier : « c'est ok » ; le tir 2 n'a pas pu être essayé, manette en panne : il est vérifié par le test)
+
+- Pendant un ACCEPT sur la cartouche, haut et bas de la saisie à la manette (D184) ne font défiler que les caractères permis (de 32 à 126) ; le tir 2 reste dans ce seul groupe. INPUT et LINE INPUT reprennent tous les groupes, depuis A. Rien ne change sur le CPC.
+- Fait : module `Codegen\AcceptWheelRuntime.cs` (préfixe rt_aw_, seulement pour la cartouche avec ACCEPT) : SET range les caractères permis dans un groupe à part (fini par 0 puis &FF, comme les groupes de la molette) et met son adresse en &BE3A ; CLEAR remet 0 (après ACCEPT, et avant chaque INPUT et LINE INPUT). `Gx4000System.cs` : MOLINIT compare &BE3A à la dernière valeur vue (&BE3C) et repart du début du bon groupe ; MOLDEB donne le premier groupe (celui d'ACCEPT ou GROUPES).
+- Deux fautes corrigées pendant le travail : l'étiquette DEBUT existait déjà dans le système (renommée MOLDEB) ; l'adresse choisie d'abord (&BEF8) était sous la pile du mini-Z80 des tests (&BF00) : variables mises en &BE3A et &BE3C, libres, après celles de TIME.
+- Tests : 2216 (`AcceptTests.cs` : la molette avec un groupe permis, le module seulement pour la cartouche).
+
 ---
 
 ## Notes de fin de session (modèle)

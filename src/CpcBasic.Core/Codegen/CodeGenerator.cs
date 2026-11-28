@@ -220,6 +220,8 @@ public static class CodeGenerator
         int realTemps = 0;
         bool usesSound = false;                 // SOUND (D071)
         // PAUSE et CLIC (D222) : pendant l'attente, les minuteries et la touche ESC sont regardées comme entre deux lignes
+        // ACCEPT sur la cartouche (D225) : la molette ne montre que les caractères permis, puis tous pour INPUT et LINE INPUT
+        bool cartAccept = options.Cartridge && program.Statements.Any(st => st is InputStatement { Allowed: not null });
         bool waitEvents = options.BreakKey || program.Statements.Any(st => st is OnBreakStatement or TimerStatement or OnSqStatement);
         int envelopeBlocks = 0;                 // ENV et ENT (D071)
         var realLiterals = new Dictionary<double, string>();
@@ -2817,6 +2819,16 @@ public static class CodeGenerator
                         emitter.LdMemA("rt_in_max");
                         EmitString(input.Allowed);
                         emitter.LdMemHl("rt_in_allow");
+                        if (cartAccept)
+                        {
+                            required.Add(RuntimeLibrary.AcceptWheelName);
+                            emitter.CallLabel(AcceptWheelRuntime.SetLabel);
+                        }
+                    }
+                    else if (cartAccept)
+                    {
+                        required.Add(RuntimeLibrary.AcceptWheelName);
+                        emitter.CallLabel(AcceptWheelRuntime.ClearLabel);
                     }
 
                     emitter.Label(retry);
@@ -2897,12 +2909,19 @@ public static class CodeGenerator
                     EmitText("?Redo from start\r\n");
                     emitter.JpLabel(retry);
                     emitter.Label(done);
+                    if (cartAccept && input.Allowed is not null)
+                        emitter.CallLabel(AcceptWheelRuntime.ClearLabel);
                     break;
                 }
 
                 case LineInputStatement lineInput:
                     // LINE INPUT : texte, lecture de la ligne, puis toute la ligne dans la variable (D064)
                     required.Add(RuntimeLibrary.InputName);
+                    if (cartAccept)                                 // D225 : la molette reprend tous ses groupes
+                    {
+                        required.Add(RuntimeLibrary.AcceptWheelName);
+                        emitter.CallLabel(AcceptWheelRuntime.ClearLabel);
+                    }
                     required.Add(RuntimeLibrary.InputStringName);
                     if (lineInput.Prompt is not null)
                         EmitText(lineInput.Prompt);
