@@ -4,7 +4,8 @@
         x:Class="CpcIde.MainWindow"
         Title="CPC BASIC IDE"
         Width="1000" Height="700"
-        MinWidth="600" MinHeight="400">
+        MinWidth="600" MinHeight="400"
+        DragDrop.AllowDrop="True">
 
     <Window.Styles>
         <!-- Boutons compacts mais lisibles : 36 points de haut, texte de 16 -->
@@ -63,6 +64,7 @@
              (Ctrl+O, F5, F8...) restent les mêmes. Les réglages sont cochés quand ils sont actifs. -->
         <Menu x:Name="MainMenu" DockPanel.Dock="Top" FontSize="15">
             <MenuItem Header="_Fichier">
+                <MenuItem Header="_Nouveau" InputGesture="Ctrl+N" Click="OnNewClick" />
                 <MenuItem Header="_Ouvrir..." InputGesture="Ctrl+O" Click="OnOpenClick" />
                 <MenuItem Header="_Enregistrer" InputGesture="Ctrl+S" Click="OnSaveClick" />
                 <MenuItem Header="Enregistrer _sous..." InputGesture="Ctrl+Shift+S" Click="OnSaveAsClick" />

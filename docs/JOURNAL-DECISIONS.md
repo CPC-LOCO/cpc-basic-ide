@@ -1772,6 +1772,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Ne change pas : le chargeur de la disquette (pas de ces messages) ; les programmes sans chargeur. Le chargeur lui-même est lu par le RUN"" du joueur : `RUN"!"` le lit aussi sans messages (comme le vrai CPC).
 - Fait : `Compiler.cs` (une ligne). Test : `TapeQuietTests.cs` (2217 tests).
 
+## D227 : éditeur, Nouveau et glisser-déposer (28 nov. 2026) (retouches de l'éditeur, étape 1 ; idée notée depuis D043 et redemandée le 23 nov. 2026 ; choix de l'utilisateur : « 1 » ; Validé le 28 nov. 2026 : éditeur compilé sans erreur, « Tous marche comme prévu »)
+
+- **Menu Fichier, Nouveau (Ctrl+N)** : la même question qu'Ouvrir s'il y a des changements (Enregistrer, Ne pas enregistrer, Annuler), puis un programme vide, sans titre. La commande NEW de l'éditeur (D115) passe par la même routine (NewProgramAsync).
+- **Glisser-déposer** : un fichier glissé depuis l'explorateur sur la fenêtre est ouvert, avec la même question. Lecture partagée avec Ouvrir (OpenPathAsync). API d'Avalonia 12 : DataTransfer, DataFormat.File, TryGetFiles.
+- Aide F1 : Ctrl+N et le glisser-déposer ajoutés.
+- Fait : `src\CpcIde\MainWindow.axaml`, `src\CpcIde\MainWindow.axaml.cs`.
+- Remarque : `dotnet test` ne compile pas l'éditeur ; pour lui : `dotnet build src\CpcIde > essais\build.txt`.
+- Reste des retouches : planches des caractères et des couleurs dans l'Aide ; éditeur de caractères et de sprites.
+
 ---
 
 ## Notes de fin de session (modèle)

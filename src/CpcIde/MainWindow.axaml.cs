@@ -155,6 +155,10 @@ public partial class MainWindow : Window
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         AddHandler(PointerWheelChangedEvent, OnWindowWheel, RoutingStrategies.Tunnel);
 
+        // D227 : un fichier .bas glissé sur la fenêtre est ouvert (même question qu'Ouvrir s'il y a des changements)
+        AddHandler(DragDrop.DragOverEvent, OnDragOver, handledEventsToo: true);
+        AddHandler(DragDrop.DropEvent, OnDrop, handledEventsToo: true);
+
         // Au démarrage, le curseur est dans l'éditeur : on peut taper tout de suite.
         Opened += (_, _) =>
         {
@@ -170,6 +174,7 @@ public partial class MainWindow : Window
     // ---------- Boutons et raccourcis ----------
 
     async void OnOpenClick(object? sender, RoutedEventArgs e) => await OpenFileAsync();
+    async void OnNewClick(object? sender, RoutedEventArgs e) => await NewProgramAsync("Nouveau programme, sans titre. Ctrl+S l'enregistre sous un nom.");
     async void OnSaveClick(object? sender, RoutedEventArgs e) => await SaveAsync();
     async void OnSaveAsClick(object? sender, RoutedEventArgs e) => await SaveAsAsync();
     async void OnDistributeClick(object? sender, RoutedEventArgs e) => await DistributeAsync();
@@ -328,7 +333,7 @@ public partial class MainWindow : Window
         ShowMessages(new[]
         {
             new MessageItem("Raccourcis clavier :", 0),
-            new MessageItem("Ctrl+O : ouvrir un programme.   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
+            new MessageItem("Ctrl+N : nouveau programme.   Ctrl+O : ouvrir un programme (ou glisser le fichier sur la fenêtre).   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
             new MessageItem("F5 : compiler.   F4 : liste des variables.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
             new MessageItem("Maj+F5 : vérifier sans enregistrer (rien n'est écrit : ni le programme, ni la disquette).", 0),
             new MessageItem("Ctrl+F5 : cartouche GX4000 (NOM.cpr, pour la console GX4000 et les CPC Plus).", 0),
@@ -482,6 +487,11 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             await OpenFileAsync();
+        }
+        else if (ctrl && e.Key == Key.N)
+        {
+            e.Handled = true;
+            await NewProgramAsync("Nouveau programme, sans titre. Ctrl+S l'enregistre sous un nom.");
         }
         else if (ctrl && e.Key is Key.OemPlus or Key.Add)
         {
@@ -852,6 +862,45 @@ public partial class MainWindow : Window
         }
     }
 
+    // Nouveau (menu Fichier, Ctrl+N, D227) et NEW (D115) : même question qu'Ouvrir s'il y a des changements, puis un
+    // programme vide, sans titre. Renvoie faux si la personne a annulé.
+    async Task<bool> NewProgramAsync(string message)
+    {
+        if (!await ConfirmDiscardOrSaveAsync())
+            return false;
+        SetText("");
+        currentPath = null;
+        UpdateTitle();
+        ShowMessage(message);
+        Editor.TextArea.Focus();
+        return true;
+    }
+
+    // Glisser-déposer (D227) : seulement des fichiers
+    void OnDragOver(object? sender, DragEventArgs e)
+    {
+        e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    async void OnDrop(object? sender, DragEventArgs e)
+    {
+        IStorageItem[]? items = e.DataTransfer.TryGetFiles();
+        if (items is null || items.Length == 0)
+            return;
+        e.Handled = true;
+        string? path = items[0].TryGetLocalPath();
+        if (path is null || !File.Exists(path))
+        {
+            ShowError("Impossible d'ouvrir ce qui a été déposé : seul un fichier de programme peut l'être.");
+            return;
+        }
+        Activate();
+        if (!await ConfirmDiscardOrSaveAsync())
+            return;
+        await OpenPathAsync(path);
+    }
+
     async Task OpenFileAsync()
     {
         if (!await ConfirmDiscardOrSaveAsync())
@@ -873,6 +922,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        await OpenPathAsync(path);
+    }
+
+    // Lit le programme (la question sur les changements a déjà été posée)
+    async Task OpenPathAsync(string path)
+    {
         try
         {
             // Textes montrés comme le CPC choisi les affiche (D126) ; les codes ne changent pas
@@ -1387,15 +1442,8 @@ public partial class MainWindow : Window
         switch (command.Kind)
         {
             case DirectCommandKind.New:
-                if (!await ConfirmDiscardOrSaveAsync())
-                {
+                if (!await NewProgramAsync("NEW : nouveau programme, sans titre. Ctrl+S l'enregistre sous un nom."))
                     ShowMessage("NEW annulé : le programme est gardé.");
-                    return;
-                }
-                SetText("");
-                currentPath = null;
-                UpdateTitle();
-                ShowMessage("NEW : nouveau programme, sans titre. Ctrl+S l'enregistre sous un nom.");
                 break;
 
             case DirectCommandKind.Edit:
