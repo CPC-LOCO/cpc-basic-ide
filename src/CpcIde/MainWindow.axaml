@@ -124,6 +124,8 @@
             </MenuItem>
             <MenuItem Header="_Aide">
                 <MenuItem Header="_Raccourcis clavier" InputGesture="F1" Click="OnShortcutsClick" />
+                <MenuItem Header="Planche des _caractères" Click="OnCharacterChartClick" />
+                <MenuItem Header="Planche des c_ouleurs" Click="OnPaletteClick" />
                 <MenuItem Header="À _propos" Click="OnAboutClick" />
             </MenuItem>
         </Menu>

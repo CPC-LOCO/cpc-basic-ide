@@ -1781,6 +1781,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Remarque : `dotnet test` ne compile pas l'éditeur ; pour lui : `dotnet build src\CpcIde > essais\build.txt`.
 - Reste des retouches : planches des caractères et des couleurs dans l'Aide ; éditeur de caractères et de sprites.
 
+## D228 : planches des caractères et des couleurs dans l'Aide (29 nov. 2026) (retouches de l'éditeur, étape 2 ; idée de l'utilisateur du 24 nov. 2026 ; Validé le 29 nov. 2026 : 2226 tests réussis, éditeur compilé sans erreur ; « c'est exactement ce qui se passe »)
+
+- **Aide, Planche des couleurs** : les 27 encres, numéro et nom du manuel (0 noir à 26 blanc brillant), en trois colonnes de 9 ; couleur à l'écran : numéro = 9 x vert + 3 x rouge + bleu, niveaux 0, 128, 255 (`CpcPalette`).
+- **Aide, Planche des caractères** : les 256 codes, 16 par ligne ; survol et lecteur d'écran : « 65 = &41 : CHR$(65) » ; un clic choisit, un bouton écrit CHR$(n) là où est le curseur. Note en haut : version du CPC choisie, codes 0 à 31 = commandes de l'écran.
+- **ROM :** question de l'utilisateur, « il est autorisé de l'utiliser, non ? » : Amstrad a permis de redistribuer les ROM du CPC (copyright gardé, pas de vente ; une partie est aussi à Locomotive), un doute reste pour un usage hors émulateur. Essayé : lire la ROM déjà sur le PC (OS6128.ROM d'un émulateur), choisie par un bouton. **Retiré** sur demande de l'utilisateur (« certains ne comprendront pas ») : nos propres dessins seulement, aucune ROM ni lecture de ROM.
+- Nos dessins (`CharacterChart.OwnFont`) : 32 à 126 police de la cartouche, 128 à 143 blocs 2 x 2 calculés ; les caractères dont l'équivalent est connu (CharacterSet, D126 : à ç é ù è ° sur un CPC français, £ © § ½ α β π Σ Ω ☺ ♣ ♦ ♥ ♠, flèches) sont montrés par cet équivalent. **Restent vides** : traits 144 à 159, 192 à 223, 244 à 255 (formes pas connues assez sûrement) ; à compléter un jour d'après une capture d'écran du CPC.
+- Fait : `src\CpcBasic.Core\Editing\Charts.cs`, `src\CpcIde\ChartWindows.cs`, `MainWindow.axaml` et `.axaml.cs`. Tests : `ChartsTests.cs`.
+- Reste des retouches : éditeur de caractères et de sprites.
+
 ---
 
 ## Notes de fin de session (modèle)

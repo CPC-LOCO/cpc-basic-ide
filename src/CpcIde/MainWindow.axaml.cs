@@ -327,6 +327,17 @@ public partial class MainWindow : Window
     void OnShortcutsClick(object? sender, RoutedEventArgs e) => ShowShortcuts();
     void OnAboutClick(object? sender, RoutedEventArgs e) => ShowAbout();
 
+    // Planches de l'Aide (D228) : le bouton de la planche des caractères écrit CHR$(n) là où est le curseur
+    void OnCharacterChartClick(object? sender, RoutedEventArgs e) =>
+        new CharacterChartWindow(settings.CpcVersion, text =>
+        {
+            Editor.Document.Insert(Editor.CaretOffset, text);
+            Activate();
+            Editor.TextArea.Focus();
+        }).Show(this);
+
+    void OnPaletteClick(object? sender, RoutedEventArgs e) => new PaletteWindow().Show(this);
+
     // Aide (D112) : les raccourcis, affichés dans le panneau des messages (lisibles par un lecteur d'écran)
     void ShowShortcuts()
     {
