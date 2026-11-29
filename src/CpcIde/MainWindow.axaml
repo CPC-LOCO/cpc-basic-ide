@@ -94,6 +94,9 @@
                 <MenuItem Header="_Nouveau programme assembleur" Click="OnAsmNewClick" />
                 <MenuItem Header="_Ouvrir un programme assembleur..." Click="OnAsmOpenClick" />
             </MenuItem>
+            <MenuItem Header="O_utils">
+                <MenuItem Header="Éditeur de _caractères" Click="OnCharacterEditorClick" />
+            </MenuItem>
             <MenuItem Header="_Bibliothèques">
                 <MenuItem Header="_Liste des bibliothèques" InputGesture="Shift+F4" Click="OnLibrariesClick" />
             </MenuItem>

@@ -1790,6 +1790,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `src\CpcBasic.Core\Editing\Charts.cs`, `src\CpcIde\ChartWindows.cs`, `MainWindow.axaml` et `.axaml.cs`. Tests : `ChartsTests.cs`.
 - Reste des retouches : éditeur de caractères et de sprites.
 
+## D229 : éditeur de caractères (29 nov. 2026) (retouches de l'éditeur, étape 3 ; idée de l'utilisateur du 24 nov. 2026 ; forme proposée par Claude, « oui c'est ok » ; Validé le 29 nov. 2026 : 2242 tests réussis, éditeur compilé sans erreur ; essai de l'utilisateur : « C'est tout bon, et même plus encore »)
+
+- **Menu Outils (nouveau), Éditeur de caractères** : grille de 8 x 8 cases (un clic allume ou éteint un point), dessin à la taille réelle, outils Effacer, Inverser, Miroir ↔ et ↕, Décaler ← → ↑ ↓ (ce qui sort est perdu).
+- Caractère (240 au départ) et numéro de ligne (proposé : 10 de plus que la dernière ligne, 1000 si le programme est vide) ; la ligne prête est montrée : `1000 SYMBOL 240,24,60,...`.
+- **Ajouter au programme** : la ligne va à sa place dans l'ordre des numéros ; si le numéro existe déjà, question « Remplacer la ligne / Garder l'ancienne » ; ensuite le numéro passe à +10. **Reprendre la ligne du curseur** : relit une ligne `N SYMBOL code, valeurs` (nombres ou &hex) pour la retoucher.
+- Phrase d'aide : de 240 à 255, PRINT CHR$(n) montre le dessin ; plus petit, il faut d'abord SYMBOL AFTER (comme le CPC).
+- Fait : `src\CpcBasic.Core\Editing\CharacterDesign.cs` (CharacterDesign : SymbolLine, ReadSymbol, Shift, Mirror, Invert ; ProgramLinePlacer : Place, Suggest), `src\CpcIde\CharacterEditorWindow.cs`, `MainWindow.axaml` et `.axaml.cs`. Tests : `CharacterDesignTests.cs`.
+- Reste des retouches : l'éditeur de sprites (même principe, en couleurs, lignes DEFSPR).
+
 ---
 
 ## Notes de fin de session (modèle)

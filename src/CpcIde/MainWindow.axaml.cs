@@ -338,6 +338,40 @@ public partial class MainWindow : Window
 
     void OnPaletteClick(object? sender, RoutedEventArgs e) => new PaletteWindow().Show(this);
 
+    // Outils, éditeur de caractères (D229) : la ligne SYMBOL va à sa place dans le programme
+    void OnCharacterEditorClick(object? sender, RoutedEventArgs e)
+    {
+        CharacterEditorWindow? window = null;
+        window = new CharacterEditorWindow(() => Editor.Text, CursorLineText,
+                                           (number, content, _) => AddProgramLineAsync(number, content, window!));
+        window.Show(this);
+    }
+
+    string CursorLineText()
+    {
+        AvaloniaEdit.Document.DocumentLine line = Editor.Document.GetLineByOffset(Editor.CaretOffset);
+        return Editor.Document.GetText(line.Offset, line.Length);
+    }
+
+    // Écrit une ligne numérotée à sa place (D229) ; la ligne qui a déjà ce numéro est remplacée, après une question
+    async Task<bool> AddProgramLineAsync(int number, string content, Window owner)
+    {
+        var place = ProgramLinePlacer.Place(Editor.Text, number, content);
+        if (place.Replaced)
+        {
+            bool replace = await new ConfirmDialog("Ligne déjà écrite",
+                    $"La ligne {number} existe déjà dans le programme. La remplacer ?", "Remplacer la ligne", "Garder l'ancienne")
+                .ShowDialog<bool>(owner);
+            if (!replace)
+                return false;
+        }
+        Editor.Document.Replace(place.Offset, place.Length, place.Insert);
+        Editor.CaretOffset = place.Offset + place.Insert.IndexOf(content, StringComparison.Ordinal);
+        Editor.TextArea.Caret.BringCaretToView();
+        ShowMessage(place.Replaced ? $"Ligne {number} remplacée." : $"Ligne {number} ajoutée au programme.");
+        return true;
+    }
+
     // Aide (D112) : les raccourcis, affichés dans le panneau des messages (lisibles par un lecteur d'écran)
     void ShowShortcuts()
     {
