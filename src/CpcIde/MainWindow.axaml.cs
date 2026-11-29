@@ -347,6 +347,16 @@ public partial class MainWindow : Window
         window.Show(this);
     }
 
+    // Outils, éditeur de sprites (D230) : les lignes DEFSPR vont à leur place dans le programme
+    void OnSpriteEditorClick(object? sender, RoutedEventArgs e)
+    {
+        SpriteEditorWindow? window = null;
+        window = new SpriteEditorWindow(() => Editor.Text,
+            () => (Editor.Text.Split('\n'), Editor.Document.GetLineByOffset(Editor.CaretOffset).LineNumber - 1),
+            (number, content) => AddProgramLineAsync(number, content, window!));
+        window.Show(this);
+    }
+
     string CursorLineText()
     {
         AvaloniaEdit.Document.DocumentLine line = Editor.Document.GetLineByOffset(Editor.CaretOffset);

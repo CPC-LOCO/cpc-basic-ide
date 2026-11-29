@@ -1799,6 +1799,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `src\CpcBasic.Core\Editing\CharacterDesign.cs` (CharacterDesign : SymbolLine, ReadSymbol, Shift, Mirror, Invert ; ProgramLinePlacer : Place, Suggest), `src\CpcIde\CharacterEditorWindow.cs`, `MainWindow.axaml` et `.axaml.cs`. Tests : `CharacterDesignTests.cs`.
 - Reste des retouches : l'éditeur de sprites (même principe, en couleurs, lignes DEFSPR).
 
+## D230 : éditeur de sprites (29 nov. 2026) (retouches de l'éditeur, étape 4, dernière ; idée de l'utilisateur du 24 nov. 2026 ; Validé le 29 nov. 2026 : 2250 tests réussis, éditeur compilé sans erreur ; « le principe fonctionne », puis, avec l'aperçu demandé par l'utilisateur : « Super ça marche bien »)
+
+- **Menu Outils, Éditeur de sprites** : MODE 0, 1 ou 2 (16, 4 ou 2 stylos ; points larges, carrés ou fins comme l'écran du CPC) ; un stylo choisi (couleurs du CPC au démarrage) ou « . décor » (gris) ; un clic peint une case, un deuxième clic avec le même stylo l'efface ; sprite 1 à 16, largeur et hauteur 1 à 16 (le dessin est coupé ou agrandi en gardant ce qui est fait) ; Effacer, Miroir ↔ ↕, Décaler.
+- **Aperçu** (demande de l'utilisateur : « il serait bien de voir le résultat au fur et à mesure ») : à côté de la grille, à peu près à la taille de l'écran du CPC, sur le papier (stylo 0), mis à jour à chaque changement.
+- Lignes DEFSPR (D198) : 8 rangées par ligne au plus ; au-delà, la ligne suivante a le numéro suivant (N, N+1) pour que les DEFSPR du même sprite se suivent. Ajouter au programme et Reprendre la ligne du curseur comme pour les caractères (D229) ; avertissement si un point a un stylo que le MODE n'a pas.
+- Fait : `src\CpcBasic.Core\Editing\SpriteDesign.cs`, `src\CpcIde\SpriteEditorWindow.cs` (avec SpritePreview), `MainWindow.axaml` et `.axaml.cs`. Tests : `SpriteDesignTests.cs`.
+- **Retouches de l'éditeur demandées terminées** (D227 à D230).
+
 ---
 
 ## Notes de fin de session (modèle)
