@@ -1807,6 +1807,12 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `src\CpcBasic.Core\Editing\SpriteDesign.cs`, `src\CpcIde\SpriteEditorWindow.cs` (avec SpritePreview), `MainWindow.axaml` et `.axaml.cs`. Tests : `SpriteDesignTests.cs`.
 - **Retouches de l'éditeur demandées terminées** (D227 à D230).
 
+## D231 : préparation de la version 0.9.0 (30 nov. 2026) (choix de l'utilisateur : « on fera le 5 version 0.9.0 »)
+
+- **Contenu :** tableaux d'octets (D221), PAUSE et CLIC (D222), ACCEPT et sa molette sur cartouche (D223, D225), « ! » devant les noms de fichiers et chargeur de la cassette silencieux (D224, D226), éditeur : Nouveau et glisser-déposer (D227), planches des caractères et des couleurs (D228), éditeurs de caractères et de sprites (D229, D230) ; notes dans `docs\RELEASE-NOTES-0.9.0.md`.
+- **Fichiers :** version 0.9.0 dans `Directory.Build.props` et `packaging\build-release.cmd` ; `packaging\LISEZMOI.txt` (menus Fichier, Outils, Aide au point 2 ; cassette sans messages au point 4 ; nouveautés du langage au point 5 ; ACCEPT au point 8) ; README (français et anglais, plus de 2200 tests) et TESTEURS.md.
+- **Paquet construit (30 nov. 2026) :** `release\CpcBasic-0.9.0-win-x64.zip`, SHA256 64a4a98482d0694aeb89c11f0496feeddc88273814535460eb1d4e033130d2ff ; contenu vérifié : 361 fichiers, 124 exemples et IMAGE.BIN, bibliothèques GRAPHIQUE et TEXTE, LISEZMOI en version 0.9.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
+
 ---
 
 ## Notes de fin de session (modèle)

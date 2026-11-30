@@ -1,4 +1,4 @@
-CPC BASIC IDE - version 0.8.0 (version de test)
+CPC BASIC IDE - version 0.9.0 (version de test)
 ================================================
 
 Un editeur colore et un compilateur pour un BASIC evolue, derive du
@@ -21,7 +21,7 @@ Aucune installation n'est necessaire, et il n'est pas utile d'installer .NET.
 2. L'EDITEUR
 ------------
 Barre de menus (touche Alt, puis la lettre soulignee) :
-  Fichier   Ouvrir (Ctrl+O), Enregistrer (Ctrl+S),
+  Fichier   Nouveau (Ctrl+N), Ouvrir (Ctrl+O), Enregistrer (Ctrl+S),
             Enregistrer sous (Ctrl+Maj+S), Preparer un dossier a
             distribuer, Quitter
   Edition   Annuler (Ctrl+Z), Retablir (Ctrl+Y), Couper, Copier, Coller,
@@ -31,10 +31,16 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
   Bibliotheques  Liste des bibliotheques (Maj+F4)
   Assembleur  Nouveau programme assembleur, Ouvrir un programme
             assembleur (voir le point 7)
+  Outils    Editeur de caracteres (lignes SYMBOL), Editeur de sprites
+            (lignes DEFSPR, avec un apercu) : dessinez, choisissez un
+            numero de ligne, puis "Ajouter au programme" (nouveau dans la
+            0.9.0)
   Options   reglages F8, F9, F11, chargeur BASIC, lignes longues,
             contraste eleve (Ctrl+H),
             taille du texte (Ctrl et +, Ctrl et -, Ctrl et 0)
-  Aide      Raccourcis clavier (F1), A propos
+  Aide      Raccourcis clavier (F1), Planche des caracteres (un clic
+            ecrit CHR$(n)), Planche des couleurs (les 27 encres), A propos
+Un fichier .bas glisse sur la fenetre est ouvert.
 
 Panneau des messages, en bas : les erreurs ont un X rouge, une compilation
 reussie un V vert. F6 passe de l'editeur aux messages ; Entree ou un clic
@@ -83,6 +89,11 @@ Ctrl+Z annule RENUM, DELETE et LIST.
   avec un en-tete AMSDOS garde son adresse ; sans en-tete, ecrivez
   l'adresse dans LOAD. Exemple : charge.bas et IMAGE.BIN. Les fichiers de
   plus de 16 Ko passent maintenant sur la disquette.
+- Cassette sans messages (nouveau dans la 0.9.0) : un "!" devant le nom,
+  comme sur le vrai CPC (RUN "!SUITE", LOAD "!IMAGE",&C000), et pas de
+  "Press PLAY then any key" ni de "Loading" ; sur disquette, il est
+  ignore. Le chargeur de la cassette charge le programme sans messages ;
+  RUN"!" au lieu de RUN"" lit aussi le chargeur sans messages.
 
 Le nom du fichier .bas donne le nom sur la disquette : 8 caracteres au plus.
 Un programme compile marche sur tous les CPC : il reconnait la machine au
@@ -129,6 +140,15 @@ IF ... END IF sur plusieurs lignes, SELECT CASE, BOX, PAINT, CLAMP,
 RANDOM, HIBYTE, LOBYTE, CIRCLE, ELLIPSE, ISIN, ICOS, DEBUG, les sprites
 (DEFSPR, SPRITE, COLLIDE), les effets sonores (ci-dessous), et STAR
 (bibliotheque GRAPHIQUE, voir le point 6).
+
+Nouveau dans la 0.9.0 :
+  BYTE T avant DIM T(100)  tableau d'octets (0 a 255, un octet par case)
+  PAUSE [h,][m,] s         attend le temps donne (PAUSE 5, PAUSE 1,30)
+  CLIC code                attend une touche (CLIC 32 : ESPACE)
+  ACCEPT permis [,longueur], ["question";] variable
+                           comme INPUT, mais seules les touches permises
+                           s'ecrivent : ACCEPT "0123456789",3,"AGE : ",A
+Exemples : octets.bas, pause.bas, accept.bas.
 
 Effets sonores (nouveau dans la 0.8.0), joues en arriere-plan comme
 SOUND, sur CPC et sur cartouche :
@@ -212,6 +232,7 @@ n'y est copiee : la cartouche contient notre propre petit systeme.
 - INPUT et LINE INPUT : saisie a la manette. Haut et bas changent de
   lettre, le tir 2 change de groupe (majuscules, minuscules, chiffres,
   signes), droite ecrit la lettre, gauche efface, le tir 1 valide.
+  Avec ACCEPT, seuls les caracteres permis defilent (0.9.0).
 - Comme sur le CPC : texte, fenetres (WINDOW), couleurs et encres
   clignotantes, dessin, son (enveloppes, rendez-vous, RELEASE), TIME,
   AFTER, EVERY, ON SQ, nombres a virgule (plus lents que sur le CPC).
