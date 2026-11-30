@@ -85,11 +85,11 @@ public class ScreenCommandTests
     [InlineData("10 PEN 16")]
     [InlineData("10 PAPER -1")]
     [InlineData("10 INK 16, 0")]
-    [InlineData("10 INK 0, 27")]
-    [InlineData("10 BORDER 27")]
+    [InlineData("10 INK 0, 32")]
+    [InlineData("10 BORDER 32")]
     [InlineData("10 LOCATE 0, 1")]
-    [InlineData("10 LOCATE 81, 1")]
-    [InlineData("10 LOCATE 1, 26")]
+    [InlineData("10 LOCATE 256, 1")]
+    [InlineData("10 LOCATE 1, 256")]
     public void Les_valeurs_hors_limites_sont_refusees(string source)
     {
         Assert.Contains(Errors(source), e => e.Code == DiagnosticCode.ValueOutOfRange);

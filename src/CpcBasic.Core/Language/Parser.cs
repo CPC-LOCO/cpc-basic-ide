@@ -167,11 +167,11 @@ public static class Parser
         ["CLIC"] = new("CLIC code ASCII de la touche attendue (31 à 255)", 1, [31], [255]),
         ["BOOM"] = new("BOOM son (1 voiture, 2 feu d'artifice, 3 pétard, 4 marteau, 5 malus) [, durée en centièmes de seconde]", 1, [1, 1], [5, 32767]),
         ["RAD"] = new("RAD", 0, [], []),                // angles en radians (D069)
-        ["LOCATE"] = new("LOCATE colonne, ligne", 2, [1, 1], [80, 25]),
+        ["LOCATE"] = new("LOCATE colonne, ligne (1 à 255)", 2, [1, 1], [255, 255]),   // D236 : comme le vrai BASIC
         ["PEN"] = new("PEN stylo (0 à 15) [, mode : 0 opaque, 1 transparent]", 1, [0, 0], [15, 1]),   // mode : D104
         ["PAPER"] = new("PAPER fond (0 à 15)", 1, [0], [15]),
-        ["INK"] = new("INK stylo, couleur [, couleur2]", 2, [0, 0, 0], [15, 26, 26]),
-        ["BORDER"] = new("BORDER couleur [, couleur2]", 1, [0, 0], [26, 26]),
+        ["INK"] = new("INK stylo (0 à 15), couleur (0 à 31) [, couleur2]", 2, [0, 0, 0], [15, 31, 31]),   // D236 : 27 à 31 permis
+        ["BORDER"] = new("BORDER couleur (0 à 31) [, couleur2]", 1, [0, 0], [31, 31]),   // D236
         ["CLG"] = new("CLG [stylo]", 0, [0], [15]),
         // Lot L3 (D104) : fenêtre graphique facultative (gauche, droite, haut, bas)
         ["ORIGIN"] = new("ORIGIN x, y [, gauche, droite, haut, bas]", 2,

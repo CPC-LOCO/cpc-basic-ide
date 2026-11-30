@@ -938,7 +938,7 @@ public static class Gx4000System
                 RET
 
         ; ---------- couleurs (D186) : &BE13 stylo, &BE16 papier, &BE17 / &BE14 leurs octets pour le mode, ----------
-        ; &BE15 = stylo XOR papier ; &BE20 à &BE30 : couleur (0 à 26) de chaque stylo et de la bordure
+        ; &BE15 = stylo XOR papier ; &BE20 à &BE30 : couleur (0 à 31) de chaque stylo et de la bordure
         ; TXT SET PEN (&BB90), TXT GET PEN (&BB93), TXT SET PAPER (&BB96), TXT GET PAPER (&BB99) : A = encre
         SETPEN: PUSH BC
                 PUSH DE
@@ -1029,7 +1029,7 @@ public static class Gx4000System
                 POP DE
                 POP HL
                 RET
-        ; E = stylo (16 = bordure), B = couleur, C = seconde couleur (0 à 26) : notées (&BE20 et &BEC0 + stylo), puis
+        ; E = stylo (16 = bordure), B = couleur, C = seconde couleur (0 à 31) : notées (&BE20 et &BEC0 + stylo), puis
         ; la couleur du moment envoyée au Gate Array, sans interruption entre le choix du stylo et la couleur (D191)
         ENCRE1: LD D,0
                 LD HL,&BE20
@@ -1048,10 +1048,8 @@ public static class Gx4000System
                 RET
         ; E = stylo, B = couleur du CPC : envoyée au Gate Array
         ENVOI:  LD A,B
-                CP 27
-                JR C,ENC2
-                LD A,26
-        ENC2:   LD HL,COULEURS
+                AND &1F                 ; couleurs 0 à 31, comme la ROM du CPC (D236)
+                LD HL,COULEURS
                 LD C,A
                 LD B,0
                 ADD HL,BC
@@ -4546,9 +4544,10 @@ public static class Gx4000System
         TENC0:  DEFB &00,&C0,&0C,&CC,&30,&F0,&3C,&FC,&03,&C3,&0F,&CF,&33,&F3,&3F,&FF
         TENC1:  DEFB &00,&F0,&0F,&FF
         TENC2:  DEFB &00,&FF
-        ; les 27 couleurs du CPC, en valeurs du Gate Array
+        ; les 27 couleurs du CPC, en valeurs du Gate Array, puis 27 à 31 comme la table de la ROM du CPC (D236)
         COULEURS: DEFB &54,&44,&55,&5C,&58,&5D,&4C,&45,&4D,&56,&46,&57,&5E,&40
                 DEFB &5F,&4E,&47,&4F,&52,&42,&53,&5A,&59,&5B,&4A,&43,&4B
+                DEFB &41,&48,&49,&50,&51
         {3}
 
         CRTC:   DEFB 63,40,46,&8E,38,0,25,30,0,7,0,0,&30,0

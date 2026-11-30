@@ -1850,6 +1850,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `CodeGenerator.cs` (EmitConstantOperation, EmitMultiplyBy, EmitNegate, EmitMask), `Z80Emitter.cs` (SRA H). Tests : `ConstantArithmeticTests.cs` (52 cas, chacun comparé au même calcul fait avec une variable, sur 92 nombres dont -32768 et 32767) ; 4 anciens tests mis à jour (code octet par octet, modules liés). Exemple : `examples\calctemp.bas`.
 - Reste possible : les nombres à virgule (multiplication par une table de carrés, IDEES.md).
 
+## D236 : limites des commandes d'écran comme le vrai BASIC (30 nov. 2026) (ligne restée dans IDEES.md depuis D046 ; remarque de l'utilisateur : « je croyais que l'on en avait fini avec ces commandes ? » ; Validé le 30 nov. 2026 : 2372 tests réussis ; examples\ecranerr.bas compilé dans WinAPE : écran identique au vrai BASIC) ; remplace la limite de LOCATE de D046
+
+- **Référence (vrai BASIC, SugarBox, 30 nov. 2026, essais\ecranerr.bas et essais\ecranlim.bas, valeurs calculées, ERR lu par ON ERROR) :** refusés (Improper argument) : MODE 3, MODE -1, PEN 16, PEN -1, PAPER 16, INK 16,1, INK 1,32, INK 1,255, INK 1,256, INK 1,-1, LOCATE 0,1, LOCATE 1,0, LOCATE 256,1, LOCATE 1,256, LOCATE -1,1. Acceptés : INK 1,27, INK 1,31, BORDER 27, LOCATE 41,30 (en MODE 1), LOCATE 255,255. Avant l'essai, l'utilisateur avait déjà vu `MODE a` avec a = 3 : « Improper argument in 20 ».
+- **Écarts trouvés :** le compilateur refusait des valeurs écrites que le vrai BASIC accepte (couleurs 27 à 31, LOCATE au-delà de 80 colonnes et 25 lignes) ; une valeur calculée fausse n'était jamais vérifiée.
+- **Fait :** limites écrites : MODE 0 à 2, PEN et PAPER 0 à 15, INK stylo 0 à 15, couleurs de INK et BORDER 0 à 31, LOCATE 1 à 255 (colonne et ligne). Valeur calculée hors limites : « Improper argument in N » (ERR 5, interceptée par ON ERROR), par le module ByteCheck ; numéro de ligne rangé seulement si une valeur est calculée ; aucun octet ajouté quand tout est écrit en nombres. Le second nombre de PEN (mode transparent, D104) reste vérifié seulement à la compilation (pas d'essai de référence).
+- **Couleurs 27 à 31 :** table de la ROM du 6128 (essais\roms, adresse &0D99, 32 couleurs) : 27 à 31 redonnent les couleurs 13, 7, 25, 1 et 19 (valeurs du Gate Array &01, &08, &09, &10, &11). Sur la cartouche GX4000, notre table a maintenant ces 32 couleurs (AND &1F comme la ROM ; avant, 27 et plus devenaient 26).
+- Fait : `Parser.cs` (limites), `CodeGenerator.cs` (EmitRangeCheck, EmitCheckedCallWithA, EmitColors), `Gx4000System.cs` (table de 32 couleurs). Tests : `ScreenRangeTests.cs` (29 cas) ; 2 anciens tests mis aux nouvelles limites (`ScreenCommandTests.cs`, `LotDTests.cs`). Exemple : `examples\ecranerr.bas` (12 essais, 0 = accepté, 5 = refusé).
+
 ---
 
 ## Notes de fin de session (modèle)

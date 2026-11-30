@@ -807,6 +807,39 @@ public static class CodeGenerator
             emitter.JpNzLabel(RuntimeLibrary.ByteCheckLabel);
         }
 
+        // Valeur calculée (HL) hors de min à max (min : 0 ou 1, max : 255 au plus) : « Improper argument », comme le vrai
+        // BASIC (D236 : MODE, PEN, PAPER, LOCATE, INK, BORDER). Une valeur écrite en nombre est vérifiée à la compilation.
+        // HL est gardé ; A = L ensuite.
+        void EmitRangeCheck(Expression value, int min, int max)
+        {
+            if (value is NumberExpression)
+                return;
+            required.Add(RuntimeLibrary.ByteCheckName);
+            emitter.LdAH();
+            emitter.OrA();
+            emitter.JpNzLabel(RuntimeLibrary.ByteCheckLabel);
+            emitter.LdAL();
+            if (min == 1)
+            {
+                emitter.OrA();
+                emitter.JpZLabel(RuntimeLibrary.ByteCheckLabel);
+            }
+            if (max < 255)
+            {
+                emitter.CpImm(max + 1);
+                emitter.JpNcLabel(RuntimeLibrary.ByteCheckLabel);
+            }
+        }
+
+        // Une valeur vérifiée (D236) dans A, puis appel de la routine du firmware
+        void EmitCheckedCallWithA(Expression value, int min, int max, int address)
+        {
+            EmitExpression(value);
+            EmitRangeCheck(value, min, max);
+            emitter.LdAL();
+            emitter.CallAddress(address);
+        }
+
         // Adresse (HL) puis valeur (DE) : POKE, OUT (D094)
         void EmitAddressPair(Expression address, Expression value)
         {
@@ -1671,10 +1704,12 @@ public static class CodeGenerator
         void EmitColors(IReadOnlyList<Expression> arguments, int first)
         {
             EmitExpression(arguments[first]);
+            EmitRangeCheck(arguments[first], 0, 31);        // D236 : couleurs 0 à 31, comme le vrai BASIC
             if (arguments.Count > first + 1)
             {
                 emitter.PushHl();
                 EmitExpression(arguments[first + 1]);
+                EmitRangeCheck(arguments[first + 1], 0, 31);
                 emitter.LdAL();
                 emitter.LdCA();          // C = seconde couleur
                 emitter.PopHl();
@@ -2155,8 +2190,8 @@ public static class CodeGenerator
                     break;
                 }
 
-                case "MODE":
-                    EmitCallWithA(a[0], ScrSetMode);
+                case "MODE":                        // D236 : valeur calculée hors de 0 à 2 : « Improper argument »
+                    EmitCheckedCallWithA(a[0], 0, 2, ScrSetMode);
                     break;
 
                 case "WINDOW":
@@ -2251,20 +2286,22 @@ public static class CodeGenerator
                     break;
 
                 case "PEN":
-                    EmitCallWithA(a[0], TxtSetPen);
+                    EmitCheckedCallWithA(a[0], 0, 15, TxtSetPen);      // D236
                     if (a.Count == 2)
                         EmitCallWithA(a[1], 0xBB9F);    // TXT SET BACK : 0 opaque, 1 transparent (D104)
                     break;
 
                 case "PAPER":
-                    EmitCallWithA(a[0], TxtSetPaper);
+                    EmitCheckedCallWithA(a[0], 0, 15, TxtSetPaper);    // D236
                     break;
 
                 case "LOCATE":
-                    // H = colonne, L = ligne
+                    // H = colonne, L = ligne ; calculées hors de 1 à 255 : « Improper argument » (D236)
                     EmitExpression(a[0]);
+                    EmitRangeCheck(a[0], 1, 255);
                     emitter.PushHl();
                     EmitExpression(a[1]);
+                    EmitRangeCheck(a[1], 1, 255);
                     emitter.PopDe();
                     emitter.LdHE();
                     emitter.CallAddress(TxtSetCursor);
@@ -2273,6 +2310,7 @@ public static class CodeGenerator
                 case "INK":
                     // A = stylo, B = couleur, C = seconde couleur
                     EmitExpression(a[0]);
+                    EmitRangeCheck(a[0], 0, 15);                // D236
                     emitter.PushHl();
                     EmitColors(a, 1);
                     emitter.PopHl();
@@ -2712,6 +2750,8 @@ public static class CodeGenerator
                 || (usesHeap && statement is ScreenStatement { Command: "MEMORY" })
                 || statement is ScreenStatement { Command: "MEMORY", Arguments: [not NumberExpression] }   // D125
                 || statement is ScreenStatement { Command: "POKE" or "OUT", Arguments: [_, not NumberExpression] }   // D128
+                || statement is ScreenStatement { Command: "MODE" or "PEN" or "PAPER" or "LOCATE" or "INK" or "BORDER" } screenCheck
+                   && screenCheck.Arguments.Take(screenCheck.Command == "PEN" ? 1 : 3).Any(x => x is not NumberExpression)   // D236
                 || statement is ScreenStatement { Command: "CIRCLE", Arguments: [_, _, not NumberExpression, ..] }   // D130
                 || statement is ScreenStatement { Command: "VROOM" or "SHOT" or "FALL", Arguments: [not NumberExpression] }   // D213, D215, D217
                 || statement is ScreenStatement { Command: "BOOM" or "WAVE" } boomCheck && boomCheck.Arguments.Any(x => x is not NumberExpression)   // D214, D219

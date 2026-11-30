@@ -102,8 +102,8 @@ public class LotDTests
     [Fact]
     public void Une_commande_d_ecran_verifie_aussi_un_nombre_hexadecimal()
     {
-        Assert.Empty(Errors("10 BORDER &1A"));
-        Assert.Contains(Errors("10 BORDER &1B"), e => e.Code == DiagnosticCode.ValueOutOfRange);
+        Assert.Empty(Errors("10 BORDER &1F"));              // 31 : permis (D236)
+        Assert.Contains(Errors("10 BORDER &20"), e => e.Code == DiagnosticCode.ValueOutOfRange);
     }
 
     // ---------- AND, OR, XOR, NOT ----------

@@ -103,13 +103,13 @@ Mise à jour le 16 nov. 2026 :
 | `TAB / SPC` | positionne ou saute des colonnes dans PRINT | Faite | D073. |
 | `USING` | format d'affichage des nombres (PRINT USING) | Faite | D074 : tous les formats ; D098 : format dans une variable ou un calcul, lu à l'exécution. |
 | `WRITE` | affiche avec guillemets et virgules | Faite | Avec #0 à #7 (D073). |
-| `LOCATE` | place le curseur de texte | Faite | Avec #n (D072). |
+| `LOCATE` | place le curseur de texte | Faite | Avec #n (D072). Colonne et ligne de 1 à 255 ; calculées hors limites : Improper argument (D236). |
 | `CLS` | efface l'écran de texte | Faite | Avec #n (D072). |
-| `PEN` | couleur du texte | Faite | Avec #n (D072) ; mode transparent PEN stylo, 1 (D104). |
-| `PAPER` | couleur du fond du texte | Faite | Avec #n (D072). |
-| `INK` | couleur associée à un stylo (avec clignotement) | Faite |  |
-| `BORDER` | couleur du cadre (avec clignotement) | Faite |  |
-| `MODE` | mode d'écran 0, 1 ou 2 | Faite |  |
+| `PEN` | couleur du texte | Faite | Avec #n (D072) ; mode transparent PEN stylo, 1 (D104). Stylo calculé hors de 0 à 15 : Improper argument (D236). |
+| `PAPER` | couleur du fond du texte | Faite | Avec #n (D072). Calculé hors de 0 à 15 : Improper argument (D236). |
+| `INK` | couleur associée à un stylo (avec clignotement) | Faite | Couleurs 0 à 31 (27 à 31 = 13, 7, 25, 1, 19, comme la ROM) ; calculées hors limites : Improper argument (D236). |
+| `BORDER` | couleur du cadre (avec clignotement) | Faite | Couleurs 0 à 31 ; calculées hors limites : Improper argument (D236). |
+| `MODE` | mode d'écran 0, 1 ou 2 | Faite | Calculé hors de 0 à 2 : Improper argument (D236). |
 | `WINDOW` | fenêtre de texte | Faite | D072. |
 | `WINDOW SWAP` | échange deux fenêtres | Faite | D072. |
 | `CURSOR` | affiche ou cache le curseur | Faite | D102 (BASIC 1.1, marche sur tous les CPC). « CURSOR ,1 » (utilisateur seul) accepté depuis D123. |
