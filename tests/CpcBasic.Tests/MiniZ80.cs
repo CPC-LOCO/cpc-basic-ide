@@ -26,6 +26,9 @@ internal sealed partial class MiniZ80
     /// <summary>Temps ajouté à Clock après chaque KL TIME PLEASE (PAUSE, D222) ; 0 : le temps ne bouge pas.</summary>
     public uint ClockStep;
 
+    /// <summary>Temps ajouté à Clock par MC WAIT FLYBACK (&amp;BD19) : 6 = une image (SCROLL, D232) ; 0 : rien.</summary>
+    public uint FlybackClock;
+
     /// <summary>Appels du firmware sans résultat à simuler, dans l'ordre (CURSOR, FRAME, D102).</summary>
     public readonly List<int> FirmwareCalls = new();
 
@@ -986,6 +989,8 @@ internal sealed partial class MiniZ80
             else if (address is 0xBB81 or 0xBB84 or 0xBB7B or 0xBB7E or 0xBD19)
             {
                 FirmwareCalls.Add(address);                        // TXT CUR ON / OFF, ENABLE / DISABLE, MC WAIT FLYBACK (D102)
+                if (address == 0xBD19)
+                    Clock += FlybackClock;                         // l'image suivante : le temps avance (SCROLL, D232)
             }
             else if (address == 0xBB60)
             {

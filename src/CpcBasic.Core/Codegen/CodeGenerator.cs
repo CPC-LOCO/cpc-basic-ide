@@ -1866,6 +1866,40 @@ public static class CodeGenerator
                     EmitCallWithA(a[0], GraSetPaper);
                     break;
 
+                case "SCROLL":                      // SCROLL x, y, largeur, hauteur, dx, dy [, boucle] (D232)
+                {
+                    required.Add(RuntimeLibrary.ScrollName);
+                    string[] values = [ScrollRuntime.XLabel, ScrollRuntime.YLabel, ScrollRuntime.WidthLabel,
+                                       ScrollRuntime.HeightLabel, ScrollRuntime.DxLabel, ScrollRuntime.DyLabel];
+                    for (int i = 0; i < 6; i++)
+                    {
+                        EmitExpression(a[i]);
+                        emitter.LdMemHl(values[i]);
+                    }
+                    if (a.Count == 7)
+                    {
+                        EmitExpression(a[6]);               // boucle : tout nombre autre que 0
+                        emitter.LdAL();
+                        emitter.OrH();
+                    }
+                    else
+                    {
+                        emitter.XorA();
+                    }
+                    emitter.LdMemA(ScrollRuntime.LoopLabel);
+                    // la case de ce SCROLL : le temps de son dernier passage (attente d'une image, D232)
+                    string site = $"scs_{labelCount++}";
+                    string over = $"scs_{labelCount++}";
+                    emitter.JrLabel(over);
+                    emitter.Label(site);
+                    emitter.Data([0, 0]);
+                    emitter.Label(over);
+                    emitter.LdHlLabel(site);
+                    emitter.LdMemHl(ScrollRuntime.SiteLabel);
+                    emitter.CallLabel(ScrollRuntime.EntryLabel);
+                    break;
+                }
+
                 case "PAUSE":                       // PAUSE [heure,][minute,] seconde (D222)
                 {
                     required.Add(RuntimeLibrary.PauseName);

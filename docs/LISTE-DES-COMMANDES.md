@@ -167,4 +167,4 @@ Les mots marqués ★ sont des ajouts du projet (ils n'existent pas dans le Loco
 
 **Enveloppes des effets (D218) :** VROOM, BOOM, SHOT, FALL et WAVE prennent leurs numéros d'ENV et d'ENT parmi ceux que le programme n'écrit pas lui-même ; les numéros indiqués plus haut pour chaque effet sont ceux d'avant D218.
 
-Déjà colorés dans l'éditeur, à ne pas prendre comme noms de variables : `SCROLL`.
+`SCROLL x, y, largeur, hauteur, dx, dy [, boucle]` ★ : une zone de l'écran défile de dx points (négatif : vers la gauche) et dy points (négatif : vers le haut) ; boucle 1 : ce qui sort revient de l'autre côté ; attend lui-même l'image suivante (D232). Exemple : `SCROLL 0,0,320,24,-4,0,1`.
