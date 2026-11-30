@@ -1838,6 +1838,18 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Barre du bas de l'éditeur, même façon : « Ligne 70 (rangée 7), colonne 25 », ou « Rangée 13, colonne 1 » sur une rangée sans numéro.
 - Fait : `Diagnostic.cs` (BasicLine, WithBasicLines), `BasicAnalyzer.cs` et `Compiler.cs` (numéro BASIC ajouté aux messages, pas pour les fichiers des bibliothèques), `MainWindow.axaml.cs` (barre du bas). Tests : 11 tests mis à la nouvelle forme. Le clic sur un message mène toujours à la rangée.
 
+## D235 : calculs entiers plus rapides avec un nombre écrit en clair (30 nov. 2026) (idée notée dans IDEES.md : « multiplication et division par une puissance de 2 : décalages » ; choix de l'utilisateur : « 1 mais comment tu vas t'y prendre ? », puis « ok, ça roule » ; Validé le 30 nov. 2026 : 2343 tests réussis ; examples\calctemp.bas dans WinAPE avant et après)
+
+- Quand le nombre de droite est écrit en clair (calcul entre entiers) :
+  - `*` n'importe quel nombre : doublements (ADD HL,HL) et additions du nombre gardé dans DE, du bit fort au bit faible (`*0` : 0 ; `*-5` : ×5 puis le signe si c'est plus court) ; 16 bits du bas, comme rt_mul16 ;
+  - `\` 2, 4, ... 16384 : décalage (SRA H, RR L), après + (n - 1) pour un nombre négatif (tronqué vers 0 : -7\2 = -3) ;
+  - `MOD` 2, 4, ... : les bits du bas, avec le signe du dividende (-7 MOD 4 = -3) ;
+  - `+` ou `-` de -3 à 3 : INC HL / DEC HL ; un autre `- n` : + (-n).
+  Les autres cas (`\3`, `MOD 10`, `X*Y`...) gardent les routines générales.
+- **Mesure (WinAPE, 10 000 tours, centièmes, boucle vide retirée ; chaque ligne compte aussi la lecture de I% et le rangement de X%) :** X%=I%*8 : 301 → 37 ; X%=I%*80 : 303 → 53 ; X%=I%\4 : 466 → 42 ; X%=I% MOD 16 : 471 → 41 ; X%=I%+1 : 34 → 29. Vérification identique avant et après : -3 -3 9840 -40.
+- Fait : `CodeGenerator.cs` (EmitConstantOperation, EmitMultiplyBy, EmitNegate, EmitMask), `Z80Emitter.cs` (SRA H). Tests : `ConstantArithmeticTests.cs` (52 cas, chacun comparé au même calcul fait avec une variable, sur 92 nombres dont -32768 et 32767) ; 4 anciens tests mis à jour (code octet par octet, modules liés). Exemple : `examples\calctemp.bas`.
+- Reste possible : les nombres à virgule (multiplication par une table de carrés, IDEES.md).
+
 ---
 
 ## Notes de fin de session (modèle)

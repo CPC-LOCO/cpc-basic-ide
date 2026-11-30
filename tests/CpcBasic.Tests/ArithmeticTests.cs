@@ -152,34 +152,30 @@ public class ArithmeticCodeGeneratorTests
     }
 
     [Fact]
-    public void Multiplication_of_two_literals_calls_the_module()
+    public void Multiplication_by_a_literal_is_done_without_the_module()
     {
+        // D235 : * 3 = doublement puis addition du nombre gardé dans DE ; plus d'appel à Mul16
         byte[] expected =
         [
             0x21, 0x02, 0x00,          // LD HL,2
-            0x11, 0x03, 0x00,          // LD DE,3
-            0xCD, 0x12, 0x40,          // CALL Mul16
-            0x22, 0x25, 0x40,          // LD (A%),HL
+            0x54, 0x5D,                // LD D,H ; LD E,L
+            0x29,                      // ADD HL,HL
+            0x19,                      // ADD HL,DE
+            0x22, 0x10, 0x40,          // LD (A%),HL
             0xCD, 0x18, 0xBB,          // CALL &BB18
             0xC3, 0x00, 0x00,          // JP 0
-            // Le module Mul16
-            0x44, 0x4D,                // LD B,H ; LD C,L
-            0x21, 0x00, 0x00,          // LD HL,0
-            0x3E, 0x10,                // LD A,16
-            0x29,                      // ADD HL,HL        <- boucle
-            0xCB, 0x23,                // SLA E
-            0xCB, 0x12,                // RL D
-            0x30, 0x01,                // JR NC,+1
-            0x09,                      // ADD HL,BC
-            0x3D,                      // DEC A
-            0x20, 0xF5,                // JR NZ,boucle
-            0xC9,                      // RET
             0x00, 0x00                 // la variable A%
         ];
         GeneratedProgram generated = Generate("10 A% = 2 * 3");
 
         Assert.Equal(expected, generated.Code);
-        Assert.Equal(new[] { "Mul16" }, generated.Modules);
+        Assert.Empty(generated.Modules);
+    }
+
+    [Fact]
+    public void Multiplication_by_a_variable_calls_the_module()
+    {
+        Assert.Equal(new[] { "Mul16" }, Generate("10 B% = 3 : A% = 2 * B%").Modules);
     }
 
     [Fact]
@@ -187,15 +183,15 @@ public class ArithmeticCodeGeneratorTests
     {
         // D080 : une division par une valeur nulle affiche « Division by zero » (modules RunError et PrintString)
         string[] expected = ["Div16", "PrintString", "RunError"];
-        Assert.Equal(expected, Generate("10 A = 7 / 2").Modules.OrderBy(m => m));
-        Assert.Equal(expected, Generate("10 A = 7 MOD 2").Modules.OrderBy(m => m));
-        Assert.Equal(expected, Generate("10 A = 7 / 2 + 9 MOD 4").Modules.OrderBy(m => m));
+        Assert.Equal(expected, Generate("10 B = 2 : A = 7 / B").Modules.OrderBy(m => m));
+        Assert.Equal(expected, Generate("10 B = 2 : A = 7 MOD B").Modules.OrderBy(m => m));
+        Assert.Equal(expected, Generate("10 B = 2 : A = 7 / B + 9 MOD B").Modules.OrderBy(m => m));
     }
 
     [Fact]
     public void Multiplication_and_division_link_both_modules_once()
     {
-        Assert.Equal(new[] { "Div16", "Mul16", "PrintString", "RunError" }, Generate("10 A = 2 * 3 / 4 * 5").Modules.OrderBy(m => m));   // D080
+        Assert.Equal(new[] { "Div16", "Mul16", "PrintString", "RunError" }, Generate("10 B = 3 : A = 2 * B / B * 5").Modules.OrderBy(m => m));   // D080
     }
 
     [Fact]

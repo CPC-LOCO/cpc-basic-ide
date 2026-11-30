@@ -103,7 +103,8 @@ public sealed class Z80Emitter
     public void XorD() => code.Add(0xAA);                                          // XOR D
     public void XorE() => code.Add(0xAB);                                          // XOR E
     public void SrlH() { code.Add(0xCB); code.Add(0x3C); }                         // SRL H
-    public void RrL() { code.Add(0xCB); code.Add(0x1D); }                          // RR L
+    public void RrL() { code.Add(0xCB); code.Add(0x1D); }
+    public void SraH() { code.Add(0xCB); code.Add(0x2C); }                          // SRA H (D235)                          // RR L
     public void Res7H() { code.Add(0xCB); code.Add(0xBC); }                        // RES 7,H
     public void RetC() => code.Add(0xD8);                                          // RET C
     public void RetNc() => code.Add(0xD0);                                         // RET NC

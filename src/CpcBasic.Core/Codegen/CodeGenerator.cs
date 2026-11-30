@@ -858,6 +858,125 @@ public static class CodeGenerator
             emitter.CallLabel(LibraryLinker.EntryLabel(command.Name));
         }
 
+        // D235 : HL = HL - 0
+        void EmitNegate()
+        {
+            emitter.XorA();
+            emitter.SubL();
+            emitter.LdLA();
+            emitter.SbcAA();
+            emitter.SubH();
+            emitter.LdHA();
+        }
+
+        // D235 : HL = HL * v (16 bits du bas, comme rt_mul16) : doublements et additions, du bit fort au bit faible
+        void EmitMultiplyBy(int v)
+        {
+            int top = 15;
+            while ((v & (1 << top)) == 0)
+                top--;
+            bool copy = (v & ((1 << top) - 1)) != 0;    // des bits plus bas : DE garde le nombre
+            if (copy)
+            {
+                emitter.LdDH();
+                emitter.LdEL();
+            }
+            for (int bit = top - 1; bit >= 0; bit--)
+            {
+                emitter.AddHlHl();
+                if ((v & (1 << bit)) != 0)
+                    emitter.AddHlDe();
+            }
+        }
+
+        // D235 : calcul en nombres entiers avec un nombre écrit à droite (HL = gauche) : instructions toutes faites au lieu
+        // des routines générales, mêmes résultats (16 bits du bas pour *, quotient tronqué vers 0 pour \, reste du signe
+        // du dividende pour MOD). Rend faux si ce nombre n'a pas de calcul tout fait.
+        bool EmitConstantOperation(BinaryOperator op, int value)
+        {
+            int v = value & 0xFFFF;
+            int signed = v >= 0x8000 ? v - 0x10000 : v;
+            static int Cost(int n) => n == 0 ? 0 : 16 - System.Numerics.BitOperations.LeadingZeroCount((uint)n) + 16 +
+                                                    System.Numerics.BitOperations.PopCount((uint)n);
+            switch (op)
+            {
+                case BinaryOperator.Add when signed is >= -3 and <= 3:
+                case BinaryOperator.Subtract when signed is >= -3 and <= 3:
+                {
+                    int step = op == BinaryOperator.Add ? signed : -signed;
+                    for (int i = 0; i < Math.Abs(step); i++)
+                    {
+                        if (step > 0)
+                            emitter.IncHl();
+                        else
+                            emitter.DecHl();
+                    }
+                    return true;
+                }
+                case BinaryOperator.Subtract:               // - n : + (-n), sans remettre la retenue à 0
+                    emitter.LdDeImm(-signed & 0xFFFF);
+                    emitter.AddHlDe();
+                    return true;
+                case BinaryOperator.Multiply:
+                    if (v == 0)
+                        emitter.LdHlImm(0);
+                    else if (signed < 0 && Cost(-signed & 0xFFFF) + 6 < Cost(v))
+                    {
+                        EmitMultiplyBy(-signed & 0xFFFF);   // * -5 : * 5, puis le signe
+                        EmitNegate();
+                    }
+                    else
+                        EmitMultiplyBy(v);
+                    return true;
+                case BinaryOperator.Divide when signed > 0 && (signed & (signed - 1)) == 0:
+                case BinaryOperator.Modulo when signed > 0 && (signed & (signed - 1)) == 0:
+                {
+                    int shift = System.Numerics.BitOperations.TrailingZeroCount(signed);
+                    string positive = $"cst_{labelCount++}";
+                    if (op == BinaryOperator.Divide)
+                    {
+                        if (shift == 0)
+                            return true;                    // \ 1
+                        emitter.Bit7H();                    // négatif : + (n - 1) d'abord, pour tronquer vers 0
+                        emitter.JrZLabel(positive);
+                        emitter.LdDeImm(signed - 1);
+                        emitter.AddHlDe();
+                        emitter.Label(positive);
+                        for (int i = 0; i < shift; i++)
+                        {
+                            emitter.SraH();
+                            emitter.RrL();
+                        }
+                        return true;
+                    }
+                    string done = $"cst_{labelCount++}";
+                    int mask = signed - 1;                  // MOD 2^k : les bits du bas, avec le signe du dividende
+                    emitter.Bit7H();
+                    emitter.JrZLabel(positive);
+                    EmitNegate();
+                    EmitMask(mask);
+                    EmitNegate();
+                    emitter.JrLabel(done);
+                    emitter.Label(positive);
+                    EmitMask(mask);
+                    emitter.Label(done);
+                    return true;
+                }
+                default:
+                    return false;
+            }
+        }
+
+        void EmitMask(int mask)
+        {
+            emitter.LdAL();
+            emitter.AndImm(mask & 0xFF);
+            emitter.LdLA();
+            emitter.LdAH();
+            emitter.AndImm(mask >> 8);
+            emitter.LdHA();
+        }
+
         void EmitExpression(Expression expression)
         {
             if (expression is CallExpression { Function: "TIME!" })
@@ -886,6 +1005,8 @@ public static class CodeGenerator
 
                 case BinaryExpression binary:
                     EmitExpression(binary.Left);
+                    if (binary.Right is NumberExpression constant && EmitConstantOperation(binary.Operator, constant.Value))
+                        break;                                      // D235 : calcul tout fait pour ce nombre
                     if (binary.Right is NumberExpression right)
                     {
                         emitter.LdDeImm(right.Value & 0xFFFF);      // DE = opérande de droite

@@ -341,9 +341,24 @@ public class VariablesCodeGeneratorTests
         byte[] expected =
         [
             0x21, 0x01, 0x00,          // LD HL,1
-            0x11, 0x02, 0x00,          // LD DE,2
+            0x11, 0xC8, 0x00,          // LD DE,200
             0x19,                      // ADD HL,DE
             0x22, 0x10, 0x40,          // LD (A%),HL
+            0xCD, 0x18, 0xBB,
+            0xC3, 0x00, 0x00,
+            0x00, 0x00
+        ];
+        Assert.Equal(expected, Generate("10 A% = 1 + 200").Code);
+    }
+
+    [Fact]
+    public void Addition_of_a_small_literal_uses_INC_HL()
+    {
+        byte[] expected =
+        [
+            0x21, 0x01, 0x00,          // LD HL,1
+            0x23, 0x23,                // INC HL ; INC HL (D235)
+            0x22, 0x0E, 0x40,          // LD (A%),HL
             0xCD, 0x18, 0xBB,
             0xC3, 0x00, 0x00,
             0x00, 0x00
