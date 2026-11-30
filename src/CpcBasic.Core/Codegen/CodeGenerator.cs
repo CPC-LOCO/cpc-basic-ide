@@ -3244,6 +3244,9 @@ public static class CodeGenerator
                     }
                     break;
 
+                case VariableDeclareStatement or OptionExplicitStatement:   // D233 : aucun code
+                    break;
+
                 case DeclareStatement declare:
                     foreach (string declaredName in declare.Names)
                         declared[declaredName] = VarType.Byte;   // aucun code : seul le type est retenu
@@ -4244,6 +4247,7 @@ public static class CodeGenerator
     /// MOVE et MOVER sans stylo ne changent que notre curseur gardé (D212).
     /// </summary>
     static bool SafeForPlot(Statement statement) => statement is AssignStatement or ArrayAssignStatement or DeclareStatement
+        or VariableDeclareStatement or OptionExplicitStatement
         or ForStatement or NextStatement or WhileStatement or WendStatement or RepeatStatement or UntilStatement or DoStatement
         or LoopStatement or ExitStatement or ContinueStatement or IfStatement or ElseStatement or EndIfStatement
         or SelectStatement or CaseStatement or CaseElseStatement or EndSelectStatement or GotoStatement or GosubStatement

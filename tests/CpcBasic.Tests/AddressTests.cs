@@ -61,7 +61,7 @@ public class AddressTests
     {
         Diagnostic error = Assert.Single(Errors(source), e => e.Code == DiagnosticCode.ExpectedTarget);
 
-        Assert.StartsWith("ERREUR en ligne 1 : @ attend ici", error.Message);
+        Assert.StartsWith("ERREUR ligne 10 (rangée 1) : @ attend ici", error.Message);
     }
 
     [Fact]

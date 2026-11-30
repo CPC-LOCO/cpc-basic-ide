@@ -83,7 +83,7 @@ public class MemoryTests
         Assert.Equal(DiagnosticCode.ProgramTooLarge, error.Code);
         Assert.Equal(2, error.Line);
         Assert.Contains("&4010", error.Message);
-        Assert.StartsWith("ERREUR en ligne 2 : MEMORY : le programme compilé occupe de &4000 à &", error.Message);
+        Assert.StartsWith("ERREUR ligne 20 (rangée 2) : MEMORY : le programme compilé occupe de &4000 à &", error.Message);
     }
 
     // ---------- D125 : plus haut que le HIMEM de départ, « Memory full » comme le CPC ----------

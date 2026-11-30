@@ -78,7 +78,7 @@ public class ScreenCommandTests
         Diagnostic error = Assert.Single(Errors("10 MODE 3"));
 
         Assert.Equal(DiagnosticCode.ValueOutOfRange, error.Code);
-        Assert.Equal("ERREUR en ligne 1 : MODE : la valeur 3 n'est pas permise. Valeurs possibles : 0 à 2.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : MODE : la valeur 3 n'est pas permise. Valeurs possibles : 0 à 2.", error.Message);
     }
 
     [Theory]

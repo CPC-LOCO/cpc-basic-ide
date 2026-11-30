@@ -122,7 +122,7 @@ public class JumpTests
         Diagnostic error = Assert.Single(Errors("10 GOTO 500"));
 
         Assert.Equal(DiagnosticCode.LineNotFound, error.Code);
-        Assert.Equal("ERREUR en ligne 1 : GOTO : la ligne 500 n'existe pas. Vérifiez le numéro de ligne.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : GOTO : la ligne 500 n'existe pas. Vérifiez le numéro de ligne.", error.Message);
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public class JumpTests
 
         Assert.Equal(2, errors.Count);
         Assert.All(errors, e => Assert.Equal(DiagnosticCode.LineNotFound, e.Code));
-        Assert.Equal("ERREUR en ligne 1 : ON … GOSUB : la ligne 100 n'existe pas. Vérifiez le numéro de ligne.", errors[0].Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : ON … GOSUB : la ligne 100 n'existe pas. Vérifiez le numéro de ligne.", errors[0].Message);
     }
 
     [Fact]
@@ -141,7 +141,7 @@ public class JumpTests
         Diagnostic error = Assert.Single(Errors("10 PRINT \"A\"\n10 PRINT \"B\""));
 
         Assert.Equal(DiagnosticCode.DuplicateLineNumber, error.Code);
-        Assert.Equal("ERREUR en ligne 2 : le numéro de ligne 10 est déjà utilisé plus haut dans le programme.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 2) : le numéro de ligne 10 est déjà utilisé plus haut dans le programme.", error.Message);
     }
 
     [Theory]

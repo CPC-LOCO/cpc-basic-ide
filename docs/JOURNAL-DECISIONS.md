@@ -1824,6 +1824,20 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Limite connue : écran sans décalage (&C000), comme les sprites ; un sprite montré dans la zone n'est pas déplacé avec elle. Petite saccade dans scroll.bas : deux bandes de 320 x 24 points prennent plus d'une image ; à accélérer plus tard si besoin (recopier une seule fois chaque ligne au lieu de deux).
 - Fait : `Codegen\ScrollRuntime.cs` (préfixe rt_sc_), `Parser.cs`, `CodeGenerator.cs`, `RuntimeLibrary.cs`. Tests : `ScrollTests.cs` (modèle point par point ; le mini-Z80 avance le temps de 6 à chaque MC WAIT FLYBACK, `FlybackClock`). Exemple : `examples\scroll.bas` (étoiles en haut, sol deux fois plus rapide en bas).
 
+## D233 : OPTION EXPLICIT et DECLARE (30 nov. 2026) (idée notée en D029 ; question de l'utilisateur : « pourquoi ? », réponse : une faute de frappe crée une nouvelle variable sans message ; « ce sera utile dans certains cas » ; Validé le 30 nov. 2026 : 2291 tests réussis ; essai dans l'éditeur : SCOER refusé avec le bon message)
+
+- Écriture choisie par l'utilisateur parmi DIM sans parenthèses, VAR, DECLARE : **DECLARE** (essai de l'utilisateur dans le vrai BASIC 1.1 : `declare = 1` marche, DECLARE n'est donc pas un mot du Locomotive et il est libre). **Mots réservés nouveaux : DECLARE, OPTION, EXPLICIT.**
+- `OPTION EXPLICIT` : tout au début du programme (seules des lignes REM avant), une seule fois (code OptionExplicitPlace). Ensuite toute variable doit être déclarée avant de servir : DECLARE (variable simple, avec ou sans suffixe), BYTE, ou DIM (tableau) ; les valeurs des fonctions DEF FN ne se déclarent pas. Une variable non déclarée est signalée une fois, à sa première ligne (VariableNotDeclared, avec « Si c'est une faute de frappe, corrigez le nom »).
+- `DECLARE a, b$, c!` : sans code ; vérifié aussi sans OPTION EXPLICIT : pas deux fois le même nom, ni avec BYTE (VariableDeclaredTwice), pas après la première utilisation (VariableDeclaredLate) ; un tableau se déclare avec DIM (`DECLARE T(5)` refusé). Sans OPTION EXPLICIT, rien d'autre ne change.
+- Fait : `Parser.cs` (ParseVariableDeclare, OPTION EXPLICIT, CheckExplicit), `Ast.cs` (VariableDeclareStatement, OptionExplicitStatement), `Diagnostic.cs` (4 messages), `CodeGenerator.cs` (aucun code), couleurs de l'éditeur. Tests : `ExplicitTests.cs`. Exemple : `examples\explicit.bas`.
+
+## D234 : messages d'erreur avec le numéro BASIC et la rangée (30 nov. 2026) (demande de l'utilisateur en essayant D233 : « le numéro de ligne trompe… ERREUR en rangée 7 ligne 70 ou quelque chose de ce genre » ; Validé le 30 nov. 2026 : 2291 tests réussis, éditeur compilé sans erreur, capture de l'utilisateur)
+
+- Avant : « ERREUR en ligne 7 : » (la 7e ligne de l'éditeur, qui porte le numéro BASIC 70 : trompeur).
+- Maintenant : **« ERREUR ligne 70 (rangée 7) : »** quand la rangée de l'éditeur commence par un numéro BASIC, **« ERREUR rangée 7 : »** sinon ; autre fichier : « ERREUR dans PARTIE2.BAS, ligne 10 (rangée 1) : ». « Rangée » : le mot proposé par l'utilisateur pour la ligne de l'éditeur ; « ligne » garde le sens du BASIC (numéro de ligne).
+- Barre du bas de l'éditeur, même façon : « Ligne 70 (rangée 7), colonne 25 », ou « Rangée 13, colonne 1 » sur une rangée sans numéro.
+- Fait : `Diagnostic.cs` (BasicLine, WithBasicLines), `BasicAnalyzer.cs` et `Compiler.cs` (numéro BASIC ajouté aux messages, pas pour les fichiers des bibliothèques), `MainWindow.axaml.cs` (barre du bas). Tests : 11 tests mis à la nouvelle forme. Le clic sur un message mène toujours à la rangée.
+
 ---
 
 ## Notes de fin de session (modèle)

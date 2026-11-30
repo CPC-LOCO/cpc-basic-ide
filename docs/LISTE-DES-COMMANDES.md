@@ -37,6 +37,8 @@ Les mots marqués ★ sont des ajouts du projet (ils n'existent pas dans le Loco
 |---|---|---|---|
 | `LET`, `DIM`, `ERASE` | variables et tableaux | Oui | Oui |
 | `BYTE` ★ | variable ou tableau sur un octet (`BYTE T` avant `DIM T(100)`, D221) | Oui | Oui |
+| `DECLARE` ★ | déclare des variables simples : `DECLARE SCORE, NOM$` (D233) | Oui | Oui |
+| `OPTION EXPLICIT` ★ | toute variable doit être déclarée (DECLARE, BYTE, DIM) avant de servir (D233) | Oui | Oui |
 | `DEFINT`, `DEFREAL`, `DEFSTR` | genre des variables selon la lettre | Oui | Oui |
 | `DEF FN`, `FN` | fonction écrite par vous | Oui | Oui |
 | `DATA`, `READ`, `RESTORE` | données dans le programme | Oui | Oui |

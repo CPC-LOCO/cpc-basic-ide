@@ -15,7 +15,8 @@ public class DiagnosticMessageTests
     {
         var diagnostic = new Diagnostic(DiagnosticCode.ExpectedExpression, 5, "");
 
-        Assert.StartsWith("ERREUR en ligne 5 : ", diagnostic.Message);
+        Assert.StartsWith("ERREUR rangée 5 : ", diagnostic.Message);
+        Assert.StartsWith("ERREUR ligne 50 (rangée 5) : ", (diagnostic with { BasicLine = 50 }).Message);
     }
 
     [Fact]

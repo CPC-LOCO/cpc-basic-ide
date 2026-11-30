@@ -57,7 +57,7 @@ public class LinkedCompileTests
         Assert.False(result.Success);
         Diagnostic error = result.Diagnostics[0];
         Assert.Equal("PARTIE2.BAS", error.File);
-        Assert.StartsWith("ERREUR dans PARTIE2.BAS, ligne 1 :", error.Message);   // ligne du fichier, comme dans l'éditeur
+        Assert.StartsWith("ERREUR dans PARTIE2.BAS, ligne 10 (rangée 1) :", error.Message);   // ligne du fichier, comme dans l'éditeur
     }
 
     [Theory]

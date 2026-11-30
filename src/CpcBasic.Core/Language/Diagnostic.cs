@@ -94,7 +94,11 @@ public enum DiagnosticCode
     CaseAfterCaseElse,       // D206 : un CASE après CASE ELSE
     EndSelectWithoutSelect,  // D206 : END SELECT sans SELECT
     SelectWithoutEndSelect,  // D206 : SELECT jamais refermé
-    EnvelopeTaken            // D216, D218 : le programme écrit trop de numéros d'ENV ou d'ENT pour ses effets sonores
+    EnvelopeTaken,           // D216, D218 : le programme écrit trop de numéros d'ENV ou d'ENT pour ses effets sonores
+    VariableNotDeclared,     // D233 : OPTION EXPLICIT, variable sans DECLARE, BYTE ni DIM
+    VariableDeclaredTwice,   // D233 : DECLARE deux fois le même nom (ou DECLARE et BYTE)
+    VariableDeclaredLate,    // D233 : DECLARE après la première utilisation
+    OptionExplicitPlace      // D233 : OPTION EXPLICIT pas au tout début du programme
 }
 
 /// <summary>
@@ -112,11 +116,30 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
         ? " La ligne est incomplète."
         : $" « {Argument} » ne convient pas ici.";
 
-    /// <summary>Le message complet, précédé de « ERREUR en ligne N : ».</summary>
     /// <summary>Fichier où est l'erreur, pour un programme compilé en même temps (RUN "nom", D087) ; null : celui de l'éditeur.</summary>
     public string? File { get; init; }
 
-    public string Message => File is null ? $"ERREUR en ligne {Line} : {Body}" : $"ERREUR dans {File}, ligne {Line} : {Body}";
+    /// <summary>D234 : numéro BASIC écrit au début de la rangée (10, 20...), ou null s'il n'y en a pas.</summary>
+    public int? BasicLine { get; init; }
+
+    /// <summary>
+    /// Le message complet (D234, demande de l'utilisateur : « le numéro de ligne trompe ») : « ERREUR ligne 70 (rangée 7) : »
+    /// quand la rangée de l'éditeur a un numéro BASIC, sinon « ERREUR rangée 7 : » ; dans un autre fichier :
+    /// « ERREUR dans PARTIE2.BAS, ligne 70 (rangée 7) : ».
+    /// </summary>
+    public string Message => $"ERREUR {(File is null ? "" : $"dans {File}, ")}{Place} : {Body}";
+
+    string Place => BasicLine is int number ? $"ligne {number} (rangée {Line})" : $"rangée {Line}";
+
+    /// <summary>Les messages avec le numéro BASIC de leur rangée, pris dans le texte du programme (D234).</summary>
+    public static List<Diagnostic> WithBasicLines(IEnumerable<Diagnostic> diagnostics, string source)
+    {
+        string[] rows = source.Replace("\r\n", "\n").Split('\n');
+        return diagnostics.Select(d => d.File is null && d.Line >= 1 && d.Line <= rows.Length
+                && Editing.DirectCommands.LeadingNumber(rows[d.Line - 1], out _) is int number
+            ? d with { BasicLine = number }
+            : d).ToList();
+    }
 
     string Body => Code switch
     {
@@ -314,6 +337,15 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
             ? $"{kind} : ce programme écrit lui-même {own} numéros de {kind} différents ; il n'en reste que {free} pour ses effets " +
               $"sonores, et {effect} en demande {need} à la fois. Utilisez moins de numéros de {kind} différents."
             : Argument,
+        DiagnosticCode.VariableNotDeclared =>
+            $"avec OPTION EXPLICIT, la variable « {Argument} » doit être déclarée avant de servir : DECLARE {Argument} au début " +
+            "du programme (BYTE pour un octet, DIM pour un tableau). Si c'est une faute de frappe, corrigez le nom.",
+        DiagnosticCode.VariableDeclaredTwice =>
+            $"la variable « {Argument} » est déjà déclarée plus haut. Une seule déclaration suffit.",
+        DiagnosticCode.VariableDeclaredLate =>
+            $"« {Argument} » est déjà utilisée plus haut. Placez DECLARE {Argument} avant sa première utilisation.",
+        DiagnosticCode.OptionExplicitPlace =>
+            "OPTION EXPLICIT se met une seule fois, tout au début du programme (avant toute autre instruction, sauf REM).",
         _ => $"problème inconnu ({Code})."
     };
 

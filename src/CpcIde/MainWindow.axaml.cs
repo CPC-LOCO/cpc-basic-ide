@@ -1819,7 +1819,11 @@ public partial class MainWindow : Window
     void UpdateStatus()
     {
         var caret = Editor.TextArea.Caret;
-        StatusText.Text = $"Ligne {caret.Line}, colonne {caret.Column}";
+        // D234 : la rangée de l'éditeur, et le numéro BASIC écrit au début s'il y en a un
+        string row = Editor.Document.GetText(Editor.Document.GetLineByNumber(caret.Line));
+        StatusText.Text = DirectCommands.LeadingNumber(row, out _) is int basic
+            ? $"Ligne {basic} (rangée {caret.Line}), colonne {caret.Column}"
+            : $"Rangée {caret.Line}, colonne {caret.Column}";
         StatusRight.Text = $"CPC {CharacterSet.Name(settings.CpcVersion)}   Largeur visible : {visibleColumns} colonnes";
     }
 }

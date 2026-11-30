@@ -375,7 +375,7 @@ public class BoxCommandTests
     {
         Diagnostic error = Assert.Single(Errors("10 BOX 1, 2, 3, 4, 16"));
 
-        Assert.Equal("ERREUR en ligne 1 : BOX : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : BOX : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public class BoxCommandTests
     {
         Diagnostic error = Assert.Single(Errors("10 BOX 1, 2, 3, 4, 1, 16"));
 
-        Assert.Equal("ERREUR en ligne 1 : BOX : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : BOX : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
     }
 
     [Fact]

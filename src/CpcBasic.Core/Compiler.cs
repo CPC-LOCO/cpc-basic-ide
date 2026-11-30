@@ -482,7 +482,7 @@ public static class Compiler
         {
             var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, generated.MemoryLine,
                                           $"{lastAddress:X4}|{generated.MemoryLimit:X4}");
-            return ([tooLarge], generated.Code, generated.Modules, null);
+            return (Diagnostic.WithBasicLines([tooLarge], source), generated.Code, generated.Modules, null);   // D234
         }
         return ([], generated.Code, generated.Modules, analysis.Program);
     }

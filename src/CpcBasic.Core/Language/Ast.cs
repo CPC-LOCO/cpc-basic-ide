@@ -88,6 +88,12 @@ public sealed record AssignStatement(int SourceLine, string Variable, Expression
 /// <summary>BYTE a, b : déclare des variables octet (0 à 255). Ne produit aucun code.</summary>
 public sealed record DeclareStatement(int SourceLine, IReadOnlyList<string> Names) : Statement(SourceLine);
 
+/// <summary>DECLARE A, B$, C! (D233) : variables simples déclarées ; aucun code. Avec OPTION EXPLICIT, obligatoire.</summary>
+public sealed record VariableDeclareStatement(int SourceLine, IReadOnlyList<string> Names) : Statement(SourceLine);
+
+/// <summary>OPTION EXPLICIT (D233) : toute variable doit être déclarée (DECLARE, BYTE ou DIM) avant de servir.</summary>
+public sealed record OptionExplicitStatement(int SourceLine) : Statement(SourceLine);
+
 /// <summary>
 /// FOR variable = départ TO limite [STEP pas]. La limite et le pas sont des nombres écrits dans
 /// le programme (décision D033). Le corps de la boucle se termine au NEXT correspondant.

@@ -94,7 +94,7 @@ public class DrawCommandTests
     {
         Diagnostic error = Assert.Single(Errors("10 DRAW 1, 2, 16"));
 
-        Assert.Equal("ERREUR en ligne 1 : DRAW : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
+        Assert.Equal("ERREUR ligne 10 (rangée 1) : DRAW : la valeur 16 n'est pas permise. Valeurs possibles : 0 à 15.", error.Message);
     }
 
     [Theory]

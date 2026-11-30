@@ -34,7 +34,7 @@ public static class Parser
         "OPENOUT", "OPENIN", "CLOSEOUT", "CLOSEIN", "EOF", "CAT", "LOAD", "SAVE", "SPEED",
         "RUN", "CHAIN", "MERGE", "TRON", "TROFF",
         "XPOS", "YPOS", "TEST", "TESTR", "KEY", "HIMEM", "FRE", "UNT", "WAIT", "DEF", "FN", "ERASE", "DERR", "WIDTH", "FRAME", "CURSOR", "COPYCHR$", "DEC$", "GRAPHICS", "FILL", "PAINT", "MASK",
-        "DEFSPR", "SPRITE", "SELECT", "CASE", "VROOM", "BOOM", "SHOT", "FALL", "WAVE", "PAUSE", "CLIC", "ACCEPT", "SCROLL"];
+        "DEFSPR", "SPRITE", "SELECT", "CASE", "VROOM", "BOOM", "SHOT", "FALL", "WAVE", "PAUSE", "CLIC", "ACCEPT", "SCROLL", "DECLARE", "OPTION", "EXPLICIT"];
 
     // Tous les mots du Locomotive BASIC (D058) : un mot pas encore disponible ici ne peut pas devenir un nom de tableau
     // (sinon SIN(3) serait pris pour la case 3 d'un tableau SIN, sans aucun message).
@@ -255,6 +255,7 @@ public static class Parser
         CheckUserFunctions(statements, diagnostics);    // d'abord : le calcul des FN est ensuite vérifié à chaque appel (D095)
         userFunctions = null;
         CheckDeclarations(statements, diagnostics);
+        CheckExplicit(statements, diagnostics);
         CheckArrays(statements, diagnostics);
         CheckDebugNames(statements, diagnostics);
         CheckBlocks(statements, diagnostics);
@@ -1107,6 +1108,18 @@ public static class Parser
 
             case "BYTE":
                 return ParseDeclaration(tokens, pos, statements, diagnostics);
+
+            case "DECLARE":                             // D233 : DECLARE A, B$, C!
+                return ParseVariableDeclare(tokens, pos, statements, diagnostics);
+
+            case "OPTION":                              // D233 : OPTION EXPLICIT
+                if (!IsWord(tokens[pos + 1], "EXPLICIT"))
+                {
+                    diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, t.Line, tokens[pos + 1].Text));
+                    return SkipToStatementEnd(tokens, pos + 1);
+                }
+                statements.Add(new OptionExplicitStatement(t.Line));
+                return pos + 2;
 
             case "DIM":
                 return ParseDim(tokens, pos, statements, diagnostics);
@@ -3824,6 +3837,115 @@ public static class Parser
         }
         statements.Add(new CaseStatement(line, items));
         return pos;
+    }
+
+    // DECLARE a, b$, c! (D233) : variables simples (un tableau se déclare avec DIM)
+    static int ParseVariableDeclare(IReadOnlyList<Token> tokens, int pos, List<Statement> statements, List<Diagnostic> diagnostics)
+    {
+        int line = tokens[pos].Line;
+        pos++;
+        var names = new List<string>();
+        while (true)
+        {
+            Token name = tokens[pos];
+            if (name.Kind != TokenKind.Word || Commands.Contains(name.Text) || tokens[pos + 1].Kind == TokenKind.LeftParen)
+            {
+                diagnostics.Add(new Diagnostic(DiagnosticCode.ExpectedVariableName, name.Line, name.Text));
+                return SkipToStatementEnd(tokens, pos);
+            }
+            names.Add(name.Text);
+            pos++;
+            if (tokens[pos].Kind != TokenKind.Comma)
+                break;
+            pos++;
+        }
+        statements.Add(new VariableDeclareStatement(line, names));
+        return pos;
+    }
+
+    // OPTION EXPLICIT (D233) : tout au début ; ensuite toute variable doit être déclarée (DECLARE, BYTE, ou DIM pour un
+    // tableau) avant de servir. DECLARE se vérifie aussi sans OPTION EXPLICIT (une seule fois, avant l'usage).
+    // Les valeurs des fonctions DEF FN (FN A(X) : X) ne se déclarent pas.
+    static void CheckExplicit(IReadOnlyList<Statement> statements, List<Diagnostic> diagnostics)
+    {
+        bool explicitOn = false;
+        for (int i = 0; i < statements.Count; i++)
+        {
+            if (statements[i] is not OptionExplicitStatement option)
+                continue;
+            if (i == 0)
+                explicitOn = true;
+            else
+                diagnostics.Add(new Diagnostic(DiagnosticCode.OptionExplicitPlace, option.SourceLine));
+        }
+
+        var hidden = new HashSet<string>(statements.OfType<DefFnStatement>().SelectMany(d => d.Function.Parameters));
+        var declaredByDeclare = new HashSet<string>();
+        var declared = new HashSet<string>();
+        var used = new HashSet<string>();
+        var reported = new HashSet<string>();
+
+        IEnumerable<string> Names(Statement s)
+        {
+            foreach (Expression e in AstWalker.All(s))
+            {
+                if (e is VariableExpression v && !hidden.Contains(v.Name))
+                    yield return v.Name;
+                else if (e is ArrayElementExpression a)
+                    yield return a.Name + "()";
+            }
+            switch (s)
+            {
+                case AssignStatement assign:
+                    yield return assign.Variable;
+                    break;
+                case ArrayAssignStatement cell:
+                    yield return cell.Name + "()";
+                    break;
+                case ForStatement loop:
+                    yield return loop.Variable;
+                    break;
+                case LineInputStatement lineInput:
+                    yield return lineInput.Indexes is null ? lineInput.Variable : lineInput.Variable + "()";
+                    break;
+            }
+        }
+
+        foreach (Statement s in statements)
+        {
+            switch (s)
+            {
+                case VariableDeclareStatement declare:
+                    foreach (string name in declare.Names)
+                    {
+                        if (declared.Contains(name))
+                            diagnostics.Add(new Diagnostic(DiagnosticCode.VariableDeclaredTwice, declare.SourceLine, name));
+                        else if (used.Contains(name))
+                            diagnostics.Add(new Diagnostic(DiagnosticCode.VariableDeclaredLate, declare.SourceLine, name));
+                        declared.Add(name);
+                        declaredByDeclare.Add(name);
+                    }
+                    continue;
+                case DeclareStatement bytes:            // BYTE A : déclarée aussi (BYTE A deux fois : déjà vu par CheckDeclarations)
+                    foreach (string name in bytes.Names)
+                    {
+                        if (declaredByDeclare.Contains(name))
+                            diagnostics.Add(new Diagnostic(DiagnosticCode.VariableDeclaredTwice, bytes.SourceLine, name));
+                        declared.Add(name);
+                    }
+                    continue;
+                case DimStatement dim:
+                    foreach (ArrayDeclaration array in dim.Arrays)
+                        declared.Add(array.Name + "()");
+                    break;
+            }
+            foreach (string name in Names(s))
+            {
+                used.Add(name);
+                if (explicitOn && !declared.Contains(name) && reported.Add(name))
+                    diagnostics.Add(new Diagnostic(DiagnosticCode.VariableNotDeclared, s.SourceLine, name));
+            }
+        }
     }
 
     // BYTE a, b, c : les noms s'écrivent sans suffixe

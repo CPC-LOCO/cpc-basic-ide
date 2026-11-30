@@ -25,7 +25,7 @@ public static class BasicAnalyzer
         BasicProgram program = Parser.Parse(tokens, diagnostics, options.RealByDefault, options.Libraries);   // F8 (D068), bibliothèques (D148)
         CheckCharacters(tokens, diagnostics, options.Language);
         CheckEffectEnvelopes(program, diagnostics);
-        return new AnalysisResult(program, diagnostics);
+        return new AnalysisResult(program, Diagnostic.WithBasicLines(diagnostics, source));   // D234
     }
 
     /// <summary>

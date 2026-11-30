@@ -267,6 +267,8 @@ Ces mots sont **réservés** : une variable portant ce nom ne compile plus. Un p
 | `ELLIPSE` | ovale droit ou incliné : contour et remplissage | Ajout du projet | ELLIPSE x, y, rayon x, rayon y (0 à 1000) [, stylo [, remplissage [, angle]]], places vides permises (`ELLIPSE 160,100,50,20,,,30`) ; angle en degrés, le côté droit monte quand il est positif ; même largeur que CIRCLE (vrai moniteur, D140) ; deux rayons égaux = CIRCLE (D139). |
 | `STAR` | étoile (et polygone) : contour | Ajout du projet, **bibliothèque GRAPHIQUE** (D150, D151) | STAR x, y, rayon interne, rayon externe, pointes (2 à 100) [, stylo] [, remplissage] [, angle] ; repère natif et largeur de CIRCLE ; angle 0 : une pointe en haut ; remplissage accepté mais pas encore dessiné. Écrite en assembleur dans `bibliotheques\GRAPHIQUE\STAR.cmd.asm`. |
 | `ISIN`, `ICOS` | sinus et cosinus rapides en entiers | Ajout du projet | ISIN(angle, échelle), ICOS(angle, échelle) : sinus ou cosinus x échelle, arrondi ; angle en degrés au degré près (table) ; environ 15 fois plus rapide que SIN et COS pour placer des points ; SIN et COS restent ceux du Locomotive (D142). |
+| `DECLARE` | déclare des variables simples | Ajout du projet | DECLARE A, B$, C! : sans code ; une seule fois, avant l'usage (D233). |
+| `OPTION EXPLICIT` | déclaration obligatoire | Ajout du projet | Tout au début du programme ; ensuite toute variable doit être déclarée par DECLARE, BYTE ou DIM (D233). |
 | `BYTE` | variable sur un octet | Ajout du projet | Déclaration obligatoire avant usage. `BYTE T` avant `DIM T(100)` : tableau d'octets, 0 à 255, 1 octet par case (D221). |
 | `EXIT / CONTINUE` | sortie / suite d'une boucle | Ajout du projet |  |
 | `END IF / ENDIF` | fin d'un IF en bloc | Ajout du projet |  |
