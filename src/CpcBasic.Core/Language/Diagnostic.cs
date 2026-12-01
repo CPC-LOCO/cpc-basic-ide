@@ -9,7 +9,7 @@ namespace CpcBasic.Core.Language;
 public enum DiagnosticCode
 {
     UnexpectedCharacter,
-    UnterminatedString,
+    UnterminatedString,      // plus produit depuis D237 (texte jusqu'au bout de la ligne, comme le vrai BASIC)
     UnknownCommand,
     ExpectedString,          // plus produit depuis J2 (PRINT accepte les expressions)
     UnexpectedToken,
@@ -123,11 +123,26 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
     public int? BasicLine { get; init; }
 
     /// <summary>
+    /// D238 (demande de l'utilisateur) : l'instruction corrigée, quand une correction simple est sûre (elle a été relue sans
+    /// erreur) ; ajoutée à la fin du message : « EXEMPLE : INK 1,2,3 ». Servira aussi au correcteur ligne par ligne.
+    /// </summary>
+    public string? Fix { get; init; }
+
+    /// <summary>D237 : une autre rangée dont parle le message (le bloc encore ouvert), ou null.</summary>
+    public int? RelatedLine { get; init; }
+
+    /// <summary>D237 : numéro BASIC de RelatedLine, ou null.</summary>
+    public int? RelatedBasicLine { get; init; }
+
+    string RelatedPlace => RelatedLine is not int row ? ""
+        : RelatedBasicLine is int number ? $", ouvert ligne {number} (rangée {row})," : $", ouvert rangée {row},";
+
+    /// <summary>
     /// Le message complet (D234, demande de l'utilisateur : « le numéro de ligne trompe ») : « ERREUR ligne 70 (rangée 7) : »
     /// quand la rangée de l'éditeur a un numéro BASIC, sinon « ERREUR rangée 7 : » ; dans un autre fichier :
     /// « ERREUR dans PARTIE2.BAS, ligne 70 (rangée 7) : ».
     /// </summary>
-    public string Message => $"ERREUR {(File is null ? "" : $"dans {File}, ")}{Place} : {Body}";
+    public string Message => $"ERREUR {(File is null ? "" : $"dans {File}, ")}{Place} : {Body}{(Fix is null ? "" : $" EXEMPLE : {Fix}")}";
 
     string Place => BasicLine is int number ? $"ligne {number} (rangée {Line})" : $"rangée {Line}";
 
@@ -135,10 +150,9 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
     public static List<Diagnostic> WithBasicLines(IEnumerable<Diagnostic> diagnostics, string source)
     {
         string[] rows = source.Replace("\r\n", "\n").Split('\n');
-        return diagnostics.Select(d => d.File is null && d.Line >= 1 && d.Line <= rows.Length
-                && Editing.DirectCommands.LeadingNumber(rows[d.Line - 1], out _) is int number
-            ? d with { BasicLine = number }
-            : d).ToList();
+        int? NumberOf(int row) => row >= 1 && row <= rows.Length ? Editing.DirectCommands.LeadingNumber(rows[row - 1], out _) : null;
+        return diagnostics.Select(d => d.File is not null ? d
+            : d with { BasicLine = NumberOf(d.Line), RelatedBasicLine = d.RelatedLine is int r ? NumberOf(r) : null }).ToList();
     }
 
     string Body => Code switch
@@ -154,8 +168,17 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
             $"commande inconnue « {Argument} ». Vérifiez l'orthographe ou cherchez-la dans la bible.",
         DiagnosticCode.ExpectedString =>
             $"PRINT attend un texte entre guillemets, mais a trouvé « {Argument} ».",
-        DiagnosticCode.UnexpectedToken =>
-            $"« {Argument} » n'est pas attendu ici. Séparez les instructions par « : ».",
+        DiagnosticCode.UnexpectedToken => Context switch   // D237 : la commande en cours est nommée
+        {
+            "=" => $"« {Argument} » est un mot réservé du langage : il ne peut pas recevoir de valeur ni servir de nom de variable. Choisissez un autre nom.",
+            "|" => $"après « | », le nom d'une commande RSX est attendu, par exemple |DISC.{Why}",
+            "OPTION" => $"OPTION s'écrit OPTION EXPLICIT.{Why}",
+            var c when c.EndsWith(" texte") =>
+                $"{c[..^6]} : après le texte de la question, écrivez « ; » (la question finit par « ? ») ou « , » (sans « ? »), puis la variable.{Why}",
+            "" => $"« {Argument} » n'est pas attendu ici. Pour écrire une autre instruction sur la même ligne, séparez-la par « : ».",
+            _ => $"{Context} : « {Argument} » n'est pas attendu ici. Il manque peut-être une virgule ou un signe entre deux valeurs ; " +
+                 "pour écrire une autre instruction sur la même ligne, séparez-la par « : »."
+        },
         DiagnosticCode.ExpectedExpression =>
             $"{(Context.Length == 0 ? "une valeur est attendue ici" : $"{Context} attend ici une valeur")} (un nombre, une variable ou un calcul).{Why}",
         DiagnosticCode.ExpectedEquals =>
@@ -202,8 +225,10 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
             $"END IF sans IF correspondant.",
         DiagnosticCode.IfWithoutEndIf =>
             $"ce IF sur plusieurs lignes n'est jamais refermé. Ajoutez END IF.",
-        DiagnosticCode.BlocksNotNested =>
-            $"« {Argument} » arrive alors qu'un autre bloc (IF ou FOR) est encore ouvert. Refermez d'abord le bloc le plus récent.",
+        DiagnosticCode.BlocksNotNested => Context.Length == 0      // D237 : le bloc ouvert est nommé, avec sa ligne
+            ? $"« {Argument} » arrive alors qu'un autre bloc est encore ouvert. Refermez d'abord le bloc le plus récent."
+            : $"{Argument} arrive alors que le bloc {Context}{RelatedPlace} n'est pas encore refermé. " +
+              $"Ajoutez {CloserOf(Context)} avant ce {Argument}, ou déplacez ce {Argument}.",
         DiagnosticCode.ClosingWithoutOpening =>
             $"{Argument} sans début de boucle correspondant (WHILE pour WEND, REPEAT pour UNTIL, DO pour LOOP).",
         DiagnosticCode.UnclosedLoop =>
@@ -347,6 +372,17 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
         DiagnosticCode.OptionExplicitPlace =>
             "OPTION EXPLICIT se met une seule fois, tout au début du programme (avant toute autre instruction, sauf REM).",
         _ => $"problème inconnu ({Code})."
+    };
+
+    /// <summary>Le mot qui referme un bloc (D237).</summary>
+    static string CloserOf(string opener) => opener switch
+    {
+        "FOR" => "NEXT",
+        "WHILE" => "WEND",
+        "REPEAT" => "UNTIL",
+        "DO" => "LOOP",
+        "SELECT" => "END SELECT",
+        _ => "END IF"
     };
 
     public override string ToString() => Message;

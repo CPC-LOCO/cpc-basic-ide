@@ -1858,6 +1858,22 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Couleurs 27 à 31 :** table de la ROM du 6128 (essais\roms, adresse &0D99, 32 couleurs) : 27 à 31 redonnent les couleurs 13, 7, 25, 1 et 19 (valeurs du Gate Array &01, &08, &09, &10, &11). Sur la cartouche GX4000, notre table a maintenant ces 32 couleurs (AND &1F comme la ROM ; avant, 27 et plus devenaient 26).
 - Fait : `Parser.cs` (limites), `CodeGenerator.cs` (EmitRangeCheck, EmitCheckedCallWithA, EmitColors), `Gx4000System.cs` (table de 32 couleurs). Tests : `ScreenRangeTests.cs` (29 cas) ; 2 anciens tests mis aux nouvelles limites (`ScreenCommandTests.cs`, `LotDTests.cs`). Exemple : `examples\ecranerr.bas` (12 essais, 0 = accepté, 5 = refusé).
 
+## D237 : texte sans guillemet de fin comme le vrai BASIC ; messages qui nomment le bloc ouvert et la commande (1er déc. 2026) (suites de D042 dans IDEES.md, choix de l'utilisateur : « le 2 » ; question de l'utilisateur : « tu as vérifié si c'est bien en fin de ligne que ce caractère peut être absent ? » ; Validé le 1er déc. 2026 : 2390 tests réussis ; examples\guillem.bas dans WinAPE identique au vrai BASIC ; essais\messages.bas dans l'éditeur)
+
+- **Référence (vrai BASIC 1.1, SugarBox, 1er déc. 2026) :** `10 PRINT "BONJOUR`, `20 A$="ABC`, `30 PRINT A$;LEN(A$)` : BONJOUR, puis ABC 3. `10 PRINT "AB:PRINT 5`, `20 PRINT "FIN` : AB:PRINT 5, puis FIN (le texte avale le « : » et la suite).
+- **Guillemet de fin absent :** plus d'erreur ; le texte va jusqu'au bout de la ligne, « : » compris (`Lexer.cs`). Le code UnterminatedString n'est plus produit. Remplace l'idée « nommer la commande dans le message du guillemet manquant » (le message n'existe plus).
+- **Bloc pas refermé (BlocksNotNested) :** le message nomme le bloc encore ouvert, sa ligne et le mot qui le referme : « WEND arrive alors que le bloc FOR, ouvert ligne 20 (rangée 2), n'est pas encore refermé. Ajoutez NEXT avant ce WEND, ou déplacez ce WEND. » (`Diagnostic.RelatedLine`, numéro BASIC trouvé comme en D234 ; SELECT ajouté à KeywordOf).
+- **Élément pas attendu (UnexpectedToken) :** la commande en cours est nommée (« INK : « 3 » n'est pas attendu ici. Il manque peut-être une virgule… ») ; un texte est montré avec ses guillemets. Messages à part : mot réservé employé comme variable (ABS=5), question de INPUT / LINE INPUT sans « ; » ni « , », OPTION mal écrit, « | » sans nom de RSX. Sans commande (A=5 B) : message général.
+- Remarque laissée telle quelle (choix de l'utilisateur) : le message « la boucle WHILE n'est jamais refermée » qui suit un bloc mal refermé disparaît en corrigeant la première erreur.
+- Fait : `Lexer.cs`, `Parser.cs` (StatementName, Shown, NotNested), `Diagnostic.cs`. Tests : `MessagesD237Tests.cs` (18 cas, dont les deux références exécutées dans MiniZ80) ; 3 anciens tests mis à jour (`LanguageTests.cs`, `DiagnosticMessageTests.cs`). Exemples : `examples\guillem.bas`, `examples\messages.bas` (erreurs voulues, pour voir les messages avec Maj+F5).
+
+## D238 : « EXEMPLE : » avec l'instruction corrigée (1er déc. 2026) (demande de l'utilisateur : « Pour les erreurs comme INK 1,2 3, peux-tu ajouter en fin de ligne : EXEMPLE : INK 1,2,3, et cela à chaque fois que c'est possible ? » ; Validé le 1er déc. 2026 : 2400 tests réussis ; essais\messages.bas dans l'éditeur : « Génial »)
+
+- **Principe :** pour un élément pas attendu, le compilateur essaie d'ajouter juste avant lui une virgule, puis « ; », puis « : » (pour INPUT et LINE INPUT : « ; » puis « , ») ; l'instruction ainsi corrigée est relue à part, et l'exemple n'est donné que si elle passe sans aucune erreur (fiches partagées de la lecture remises comme avant ; pas d'essai avec DEF FN ou FN). Exemples : INK 1,2 3 -> INK 1,2,3 ; INPUT "NOM" N$ -> INPUT "NOM";N$ ; A=5 PRINT A -> A=5:PRINT A ; MODE 1 2 et A=5 B : pas d'exemple.
+- **Forme :** à la fin du message, « EXEMPLE : » (en majuscules, comme l'a écrit l'utilisateur) puis l'instruction réécrite (un espace seulement entre deux mots, nombres ou textes).
+- **Pour plus tard (IDEES.md) :** la correction est gardée dans `Diagnostic.Fix`, base du correcteur ligne par ligne demandé (fenêtre ligne actuelle / ligne de remplacement, ACCEPTER et PASSER) ; option de menu pour trier les messages par rangée. D'autres messages pourront recevoir un exemple sûr.
+- Fait : `Parser.cs` (FixByInsertion, ParsesCleanly, Render), `Diagnostic.cs` (Fix). Tests : `MessagesD238Tests.cs` (10 cas).
+
 ---
 
 ## Notes de fin de session (modèle)

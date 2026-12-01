@@ -591,6 +591,126 @@ public static class Parser
 
     static bool IsElse(Token t) => t.Kind == TokenKind.Word && t.Text == "ELSE";
 
+    // D237 : un élément tel qu'on le voit dans le programme (un texte avec ses guillemets ; rien en fin de ligne)
+    static string Shown(Token t) => t.Kind == TokenKind.String ? $"\"{t.Text}\"" : IsLineEnd(t) ? "" : t.Text;
+
+    // D238 : signes essayés, dans l'ordre, pour l'exemple corrigé
+    static readonly (TokenKind Kind, string Text)[] CommaFirst =
+        [(TokenKind.Comma, ","), (TokenKind.Semicolon, ";"), (TokenKind.Colon, ":")];
+    static readonly (TokenKind Kind, string Text)[] SemicolonFirst =
+        [(TokenKind.Semicolon, ";"), (TokenKind.Comma, ",")];
+
+    // D238 : exemple corrigé pour un élément pas attendu (pos) : un signe est ajouté juste avant lui (« INK 1,2 3 » ->
+    // « INK 1,2,3 », « CLS PRINT 5 » -> « CLS:PRINT 5 ») ; l'instruction ainsi corrigée est relue à part, et l'exemple
+    // n'est donné que si elle passe sans aucune erreur. null : pas d'exemple sûr.
+    static string? FixByInsertion(IReadOnlyList<Token> tokens, int pos, (TokenKind Kind, string Text)[] signs)
+    {
+        int line = tokens[pos].Line;
+        int first = pos - 1;
+        while (first >= 0 && tokens[first].Line == line
+               && tokens[first].Kind is not (TokenKind.Colon or TokenKind.EndOfLine or TokenKind.LineNumber)
+               && !(tokens[first].Kind == TokenKind.Word && tokens[first].Text is "THEN" or "ELSE"))
+            first--;
+        first++;
+        int end = pos;
+        while (!IsStatementEnd(tokens[end]) && !IsElse(tokens[end]))
+            end++;
+        if (first >= pos || IsLineEnd(tokens[pos]))
+            return null;
+        for (int i = first; i < end; i++)                // DEF FN et FN gardent des fiches : pas d'essai
+            if (tokens[i].Kind == TokenKind.Word && (tokens[i].Text == "DEF" || tokens[i].Text.StartsWith("FN")))
+                return null;
+
+        foreach ((TokenKind kind, string text) in signs)
+        {
+            var candidate = new List<Token>();
+            for (int i = first; i < pos; i++)
+                candidate.Add(tokens[i]);
+            candidate.Add(new Token(kind, text, line, tokens[pos].Column));
+            for (int i = pos; i < end; i++)
+                candidate.Add(tokens[i]);
+            int count = candidate.Count;
+            candidate.Add(new Token(TokenKind.EndOfLine, "", line, 0));
+            candidate.Add(new Token(TokenKind.EndOfFile, "", line, 0));
+            if (ParsesCleanly(candidate))
+                return Render(candidate.Take(count));
+        }
+        return null;
+    }
+
+    // D238 : la suite d'instructions se lit-elle sans aucune erreur ? Les fiches partagées de la lecture sont remises
+    // comme avant l'essai.
+    static bool ParsesCleanly(List<Token> candidate)
+    {
+        var savedFunctions = userFunctions is null ? null : new Dictionary<string, UserFunction>(userFunctions);
+        var savedUses = libraryUses is null ? null : new Dictionary<string, int>(libraryUses);
+        var savedRename = fnRename is null ? null : new Dictionary<string, string>(fnRename);
+        var savedStarts = statementStarts is null ? null : new HashSet<Statement>(statementStarts);
+        try
+        {
+            var diagnostics = new List<Diagnostic>();
+            var statements = new List<Statement>();
+            int p = 0;
+            while (true)
+            {
+                p = ParseStatement(candidate, p, statements, diagnostics);
+                if (diagnostics.Count > 0)
+                    return false;
+                if (candidate[p].Kind != TokenKind.Colon)
+                    return IsLineEnd(candidate[p]);
+                p++;
+                if (IsLineEnd(candidate[p]))
+                    return false;
+            }
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+        finally
+        {
+            userFunctions = savedFunctions;
+            libraryUses = savedUses;
+            fnRename = savedRename;
+            statementStarts = savedStarts;
+        }
+    }
+
+    // D238 : une instruction réécrite à partir de ses éléments : un espace seulement entre deux mots, nombres ou textes
+    static string Render(IEnumerable<Token> tokens)
+    {
+        var text = new System.Text.StringBuilder();
+        Token? previous = null;
+        foreach (Token t in tokens)
+        {
+            if (previous is Token p && IsWordLike(p) && IsWordLike(t))
+                text.Append(' ');
+            text.Append(t.Kind == TokenKind.String ? $"\"{t.Text}\"" : t.Text);
+            previous = t;
+        }
+        return text.ToString();
+
+        static bool IsWordLike(Token t) => t.Kind is TokenKind.Word or TokenKind.Number or TokenKind.HexNumber or TokenKind.String;
+    }
+
+    // D237 : la commande de l'instruction où se trouve l'élément pos (PRINT, INK...), ou "" si l'instruction ne commence
+    // pas par un mot du langage (A = 5). L'instruction commence après « : », THEN, ELSE ou le numéro de ligne.
+    static string StatementName(IReadOnlyList<Token> tokens, int pos)
+    {
+        int line = tokens[pos].Line;
+        int s = pos - 1;
+        while (s >= 0 && tokens[s].Line == line && tokens[s].Kind is not (TokenKind.Colon or TokenKind.EndOfLine)
+               && !(tokens[s].Kind == TokenKind.Word && tokens[s].Text is "THEN" or "ELSE"))
+            s--;
+        int first = s + 1;
+        if (first < pos && tokens[first].Kind == TokenKind.LineNumber)
+            first++;                                    // le numéro de ligne
+        if (first >= pos)
+            return "";
+        Token t = tokens[first];
+        return t.Kind == TokenKind.Word && (Commands.Contains(t.Text) || LocomotiveWords.Contains(t.Text)) ? t.Text : "";
+    }
+
     static int ParseLine(IReadOnlyList<Token> tokens, int pos,
                          List<Statement> statements, List<Diagnostic> diagnostics,
                          Dictionary<int, int> lines)
@@ -622,7 +742,8 @@ public static class Parser
 
             if (!IsLineEnd(tokens[pos]))
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, tokens[pos].Text));
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]),
+                                               StatementName(tokens, pos)) { Fix = FixByInsertion(tokens, pos, CommaFirst) });
                 pos = SkipToStatementEnd(tokens, pos);
                 if (tokens[pos].Kind == TokenKind.Colon)
                     pos++;
@@ -1115,7 +1236,7 @@ public static class Parser
             case "OPTION":                              // D233 : OPTION EXPLICIT
                 if (!IsWord(tokens[pos + 1], "EXPLICIT"))
                 {
-                    diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, t.Line, tokens[pos + 1].Text));
+                    diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, t.Line, Shown(tokens[pos + 1]), "OPTION"));
                     return SkipToStatementEnd(tokens, pos + 1);
                 }
                 statements.Add(new OptionExplicitStatement(t.Line));
@@ -1387,7 +1508,7 @@ public static class Parser
         pos++;
         if (tokens[pos].Kind != TokenKind.Word)
         {
-            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, line, IsLineEnd(tokens[pos]) ? "|" : tokens[pos].Text));
+            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, line, Shown(tokens[pos]), "|"));
             return SkipToStatementEnd(tokens, pos);
         }
         string name = tokens[pos].Text;
@@ -1522,7 +1643,8 @@ public static class Parser
             }
             else
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, tokens[pos].Text));
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "INPUT texte")
+                                { Fix = FixByInsertion(tokens, pos, SemicolonFirst) });
                 return SkipToStatementEnd(tokens, pos);
             }
         }
@@ -1577,7 +1699,7 @@ public static class Parser
         // Un mot réservé ne peut pas recevoir de valeur ; une fonction non plus (ISIN = 5, D142)
         if (name.Kind != TokenKind.Word || Commands.Contains(name.Text) || Functions.ContainsKey(name.Text))
         {
-            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, name.Line, name.Text));
+            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, name.Line, name.Text, "="));   // mot réservé (D237)
             return SkipToStatementEnd(tokens, pos);
         }
 
@@ -1653,7 +1775,8 @@ public static class Parser
             pos++;
             if (tokens[pos].Kind is not (TokenKind.Semicolon or TokenKind.Comma))
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, tokens[pos].Text));
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "LINE INPUT texte")
+                                { Fix = FixByInsertion(tokens, pos, SemicolonFirst) });
                 return SkipToStatementEnd(tokens, pos);
             }
             question = tokens[pos].Kind == TokenKind.Semicolon;
@@ -2785,7 +2908,7 @@ public static class Parser
 
         if (!IsStatementEnd(tokens[pos]) && !IsElse(tokens[pos]))
         {
-            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, tokens[pos].Text));
+            diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), name.Text));
             return SkipToStatementEnd(tokens, pos);
         }
 
@@ -3553,7 +3676,8 @@ public static class Parser
 
             if (!IsLineEnd(tokens[pos]) && !IsElse(tokens[pos]))
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, tokens[pos].Text));
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]),
+                                               StatementName(tokens, pos)) { Fix = FixByInsertion(tokens, pos, CommaFirst) });
                 pos = SkipToStatementEnd(tokens, pos);
                 if (tokens[pos].Kind == TokenKind.Colon)
                     pos++;
@@ -3629,8 +3753,13 @@ public static class Parser
         _ => null
     };
 
+    // D237 : « NEXT arrive alors que le bloc WHILE, ouvert ligne 30 (rangée 3), n'est pas encore refermé »
+    static Diagnostic NotNested(int line, string keyword, OpenBlock block) =>
+        new(DiagnosticCode.BlocksNotNested, line, keyword, KeywordOf(block.Node)) { RelatedLine = block.Node.SourceLine };
+
     static string KeywordOf(Statement statement) => statement switch
     {
+        SelectStatement => "SELECT",
         ForStatement => "FOR",
         WhileStatement => "WHILE",
         RepeatStatement => "REPEAT",
@@ -3660,7 +3789,7 @@ public static class Parser
             }
             if (!matches(open.Peek().Node))
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.BlocksNotNested, line, keyword));
+                diagnostics.Add(NotNested(line, keyword, open.Peek()));
                 return null;
             }
             return open.Pop().Node;
@@ -3692,7 +3821,7 @@ public static class Parser
                     }
                     OpenBlock current = open.Peek();
                     if (current.Node is not SelectStatement)
-                        diagnostics.Add(new Diagnostic(DiagnosticCode.BlocksNotNested, statement.SourceLine, word));
+                        diagnostics.Add(NotNested(statement.SourceLine, word, current));
                     else if (current.ElseSeen)
                         diagnostics.Add(new Diagnostic(DiagnosticCode.CaseAfterCaseElse, statement.SourceLine, word));
                     else if (statement is CaseElseStatement)
@@ -3752,7 +3881,7 @@ public static class Parser
                     }
                     OpenBlock top = open.Peek();
                     if (top.Node is not IfStatement)
-                        diagnostics.Add(new Diagnostic(DiagnosticCode.BlocksNotNested, statement.SourceLine, "ELSE"));
+                        diagnostics.Add(NotNested(statement.SourceLine, "ELSE", top));
                     else if (top.ElseSeen)
                         diagnostics.Add(new Diagnostic(DiagnosticCode.DuplicateElse, statement.SourceLine));
                     else

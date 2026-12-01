@@ -78,14 +78,10 @@ public class DiagnosticMessageTests
     }
 
     [Fact]
-    public void Texte_non_ferme_explique_le_guillemet()
+    public void Texte_non_ferme_est_accepte_comme_le_vrai_BASIC()
     {
-        AnalysisResult result = BasicAnalyzer.Analyze("10 PRINT \"BONJOUR");
-
-        Diagnostic error = Assert.Single(result.Diagnostics);
-        Assert.Equal(DiagnosticCode.UnterminatedString, error.Code);
-        Assert.Contains("guillemet", error.Message);
-        Assert.Contains("jamais refermé", error.Message);
+        // D237 (SugarBox, 1er déc. 2026) : 10 PRINT "BONJOUR affiche BONJOUR
+        Assert.Empty(BasicAnalyzer.Analyze("10 PRINT \"BONJOUR").Diagnostics);
     }
 
     [Fact]

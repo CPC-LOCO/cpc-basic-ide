@@ -84,7 +84,8 @@ public static class Lexer
                 int end = text.IndexOf('"', i + 1);
                 if (end < 0)
                 {
-                    diagnostics.Add(new Diagnostic(DiagnosticCode.UnterminatedString, line));
+                    // D237 : sans guillemet de fin, le texte va jusqu'au bout de la ligne, « : » compris, comme le vrai
+                    // BASIC (SugarBox, 1er déc. 2026 : 10 PRINT "AB:PRINT 5 affiche AB:PRINT 5)
                     tokens.Add(new Token(TokenKind.String, text[(i + 1)..], line, column));
                     return;
                 }

@@ -75,13 +75,13 @@ public class LexerTests
     }
 
     [Fact]
-    public void Unterminated_string_is_reported()
+    public void Unterminated_string_runs_to_the_end_of_the_line()
     {
-        _ = Lex("10 PRINT \"HELLO", out var diagnostics);
+        // D237 : comme le vrai BASIC, le texte va jusqu'au bout de la ligne, « : » compris
+        var tokens = Lex("10 PRINT \"AB:PRINT 5", out var diagnostics);
 
-        Diagnostic d = Assert.Single(diagnostics);
-        Assert.Equal(DiagnosticCode.UnterminatedString, d.Code);
-        Assert.Equal(1, d.Line);
+        Assert.Empty(diagnostics);
+        Assert.Contains(tokens, t => t.Kind == TokenKind.String && t.Text == "AB:PRINT 5");
     }
 
     [Fact]
@@ -225,7 +225,7 @@ public class ParserTests
 
         Diagnostic d = Assert.Single(result.Diagnostics);
         Assert.Equal(DiagnosticCode.UnexpectedToken, d.Code);
-        Assert.Equal("B", d.Argument);
+        Assert.Equal("\"B\"", d.Argument);           // D237 : un texte est montré avec ses guillemets
         Assert.Single(result.Program.Statements);   // PRINT "A" est conservé
     }
 
