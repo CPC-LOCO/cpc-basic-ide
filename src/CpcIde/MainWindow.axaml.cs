@@ -308,6 +308,25 @@ public partial class MainWindow : Window
             : "Lignes longues : sur une seule ligne, avec une barre de défilement en bas.");
     }
 
+    // D240 : messages d'erreur dans l'ordre des rangées, ou dans l'ordre où le compilateur les trouve
+    void OnSortClick(object? sender, RoutedEventArgs e)
+    {
+        settings.SortMessagesByRow = !settings.SortMessagesByRow;
+        settings.Save();
+        SortMenu.IsChecked = settings.SortMessagesByRow;
+        ShowMessage(settings.SortMessagesByRow
+            ? "Messages d'erreur : dans l'ordre des rangées du programme (à la prochaine compilation)."
+            : "Messages d'erreur : dans l'ordre où le compilateur les trouve (à la prochaine compilation).");
+    }
+
+    // D240 : les erreurs du programme ouvert d'abord, rangée par rangée ; puis celles des autres fichiers (RUN "nom"),
+    // fichier par fichier. Deux erreurs de la même rangée gardent leur ordre.
+    IEnumerable<CpcBasic.Core.Language.Diagnostic> Ordered(IEnumerable<CpcBasic.Core.Language.Diagnostic> diagnostics) =>
+        settings.SortMessagesByRow
+            ? diagnostics.OrderBy(d => d.File is null ? 0 : 1).ThenBy(d => d.File ?? "", StringComparer.OrdinalIgnoreCase)
+                         .ThenBy(d => d.Line)
+            : diagnostics;
+
     // Menu Édition (D121) : l'action, puis le clavier revient dans l'éditeur
     void OnUndoClick(object? sender, RoutedEventArgs e) => EditAction(() => Editor.Undo());
     void OnRedoClick(object? sender, RoutedEventArgs e) => EditAction(() => Editor.Redo());
@@ -814,6 +833,7 @@ public partial class MainWindow : Window
             : "_Variables sans signe (A, X...) : entières";
         ContrastMenu.IsChecked = settings.HighContrast;
         WrapMenu.IsChecked = settings.WordWrap;
+        SortMenu.IsChecked = settings.SortMessagesByRow;
         UpdateStatus();
     }
 
@@ -1147,7 +1167,7 @@ public partial class MainWindow : Window
         if (!result.Success)
         {
             // une erreur dans un autre programme (RUN "nom", D087) ne mène pas à une ligne de celui-ci
-            var items = result.Diagnostics.Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)).ToList();
+            var items = Ordered(result.Diagnostics).Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)).ToList();
             items.Add(new MessageItem($"{result.Diagnostics.Count} erreur(s). Aucun fichier n'a été créé.", 0));
             items.AddRange(LibraryProblems());
             ShowMessages(items);
@@ -1295,7 +1315,7 @@ public partial class MainWindow : Window
         var items = new List<MessageItem>();
         if (result.Cartridge is null)
         {
-            items.AddRange(result.Diagnostics.Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)));
+            items.AddRange(Ordered(result.Diagnostics).Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)));
             items.AddRange(result.Problems.Select(p => new MessageItem(p, 0, MessageKind.Error)));
             items.AddRange(result.Notes.Select(n => new MessageItem(n, 0)));
             items.Add(new MessageItem($"{result.Diagnostics.Count + result.Problems.Count} erreur(s). Aucun fichier n'a été créé.", 0));
@@ -1371,7 +1391,7 @@ public partial class MainWindow : Window
 
         if (!result.Success)
         {
-            var items = result.Diagnostics.Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)).ToList();
+            var items = Ordered(result.Diagnostics).Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)).ToList();
             items.Add(new MessageItem($"{result.Diagnostics.Count} erreur(s). Rien n'a été enregistré.", 0));
             items.AddRange(LibraryProblems());
             ShowMessages(items);

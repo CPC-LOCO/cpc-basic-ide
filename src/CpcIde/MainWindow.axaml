@@ -120,6 +120,9 @@
                 <Separator />
                 <MenuItem x:Name="WrapMenu" Header="_Lignes longues sur plusieurs lignes, comme le CPC"
                           ToggleType="CheckBox" Click="OnWrapClick" />
+                <!-- D240 : messages d'erreur dans l'ordre des rangées -->
+                <MenuItem x:Name="SortMenu" Header="Messages d'erreur dans l'o_rdre des rangées"
+                          ToggleType="CheckBox" Click="OnSortClick" />
                 <MenuItem x:Name="ContrastMenu" Header="Contraste é_levé" InputGesture="Ctrl+H"
                           ToggleType="CheckBox" Click="OnContrastClick" />
                 <MenuItem Header="Texte plus _grand (Ctrl et +)" Click="OnBiggerClick" />

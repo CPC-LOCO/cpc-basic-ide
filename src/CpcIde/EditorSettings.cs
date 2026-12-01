@@ -76,6 +76,10 @@ public sealed class EditorSettings
     // Une ligne trop longue continue sur la ligne suivante de l'écran, comme sur le CPC (D113)
     public bool WordWrap { get; set; } = true;
 
+    // D240 (idée de l'utilisateur) : messages d'erreur rangés dans l'ordre des rangées du programme ; faux : ordre où le
+    // compilateur les trouve (les erreurs de blocs viennent après les autres)
+    public bool SortMessagesByRow { get; set; }
+
     static string Key(string path) => Path.GetFullPath(path).ToUpperInvariant();
 
     public bool IsBreakIgnored(string path) => BreakIgnoredFiles.Contains(Key(path));

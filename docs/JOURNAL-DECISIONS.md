@@ -1880,6 +1880,12 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Dossier long (plus de 60 caractères) :** le lecteur, « ... », puis les deux derniers dossiers (« C:\...\CpcBasic-0.9.0-win-x64\examples »), qui suffisent à distinguer le projet du paquet.
 - Fait : `src\CpcBasic.Core\Editing\WindowTitle.cs` (Build, ShortFolder), `MainWindow.axaml.cs` (UpdateTitle). Tests : `WindowTitleTests.cs` (4 cas).
 
+## D240 : option « Messages d'erreur dans l'ordre des rangées » (1er déc. 2026) (idée de l'utilisateur en voyant D237 : « on prévoira une option dans le menu pour trier par ordre de rangée » ; Validé le 1er déc. 2026 : éditeur compilé sans erreur ; capture : messages 10, 30, 50, 60, 70, 80)
+
+- **Menu Options**, sous « Lignes longues… » : case à cocher « Messages d'erreur dans l'ordre des rangées » (Alt+O puis R), gardée dans les réglages (`SortMessagesByRow`, décochée au départ : l'ordre où le compilateur trouve les erreurs, les erreurs de blocs à la fin).
+- **Cochée :** erreurs du programme ouvert rangée par rangée, puis celles des autres fichiers (RUN "nom", D087) fichier par fichier ; deux erreurs de la même rangée gardent leur ordre. Pour F5, Ctrl+F5 et Maj+F5.
+- Fait : `MainWindow.axaml` (SortMenu), `MainWindow.axaml.cs` (OnSortClick, Ordered), `EditorSettings.cs`. Le compilateur ne change pas.
+
 ---
 
 ## Notes de fin de session (modèle)
