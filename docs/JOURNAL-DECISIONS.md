@@ -1874,6 +1874,12 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Pour plus tard (IDEES.md) :** la correction est gardée dans `Diagnostic.Fix`, base du correcteur ligne par ligne demandé (fenêtre ligne actuelle / ligne de remplacement, ACCEPTER et PASSER) ; option de menu pour trier les messages par rangée. D'autres messages pourront recevoir un exemple sûr.
 - Fait : `Parser.cs` (FixByInsertion, ParsesCleanly, Render), `Diagnostic.cs` (Fix). Tests : `MessagesD238Tests.cs` (10 cas).
 
+## D239 : dossier du fichier ouvert dans le titre de la fenêtre (1er déc. 2026) (idée notée à l'essai de la 0.3.0, 18 nov. 2026 : on ne voyait pas si l'on avait ouvert l'exemple du projet ou celui du paquet ; choix de l'utilisateur : « 1 le dossier » ; Validé le 1er déc. 2026 : 2404 tests réussis, éditeur compilé sans erreur ; capture : « CPC BASIC IDE - messages.bas (E:\projets amstrad ide\cpc-basic-ide\essais) »)
+
+- **Forme :** « CPC BASIC IDE - nom.bas * (dossier) » ; « * » quand le programme est modifié ; « sans titre » (sans dossier) pour un programme jamais enregistré.
+- **Dossier long (plus de 60 caractères) :** le lecteur, « ... », puis les deux derniers dossiers (« C:\...\CpcBasic-0.9.0-win-x64\examples »), qui suffisent à distinguer le projet du paquet.
+- Fait : `src\CpcBasic.Core\Editing\WindowTitle.cs` (Build, ShortFolder), `MainWindow.axaml.cs` (UpdateTitle). Tests : `WindowTitleTests.cs` (4 cas).
+
 ---
 
 ## Notes de fin de session (modèle)

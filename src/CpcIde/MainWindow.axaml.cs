@@ -1812,8 +1812,8 @@ public partial class MainWindow : Window
 
     void UpdateTitle()
     {
-        string file = currentPath is null ? "sans titre" : Path.GetFileName(currentPath);
-        Title = $"CPC BASIC IDE - {file}{(modified ? " *" : "")}";
+        // D239 : avec le dossier du fichier ouvert
+        Title = CpcBasic.Core.Editing.WindowTitle.Build(currentPath, modified);
     }
 
     void UpdateStatus()
