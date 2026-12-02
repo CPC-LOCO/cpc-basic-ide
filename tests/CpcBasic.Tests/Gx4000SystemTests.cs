@@ -1741,4 +1741,45 @@ public class Gx4000SystemTests
         Assert.Empty(result.Problems);
         Assert.NotNull(result.Cartridge);
     }
+
+    // ---------- entiers longs sur la cartouche (D245) : REAL FIX et BINARY TO REAL sur 32 bits ----------
+
+    [Theory]
+    [InlineData(2147483648.0, 0x80000000u)]
+    [InlineData(123456789.9, 123456789u)]
+    [InlineData(4294967295.0, 0xFFFFFFFFu)]
+    [InlineData(-70000.7, 70000u)]                                // FIX : sans signe, coupé vers zéro
+    public void REAL_FIX_rend_quatre_octets(double value, uint expected)
+    {
+        MiniZ80 cpu = Cpu();
+        RealCall(cpu, 0xBD70, value);
+        uint binary = (uint)(cpu.Memory[RealA] | cpu.Memory[RealA + 1] << 8 | cpu.Memory[RealA + 2] << 16 | cpu.Memory[RealA + 3] << 24);
+        Assert.Equal(expected, binary);
+    }
+
+    [Theory]
+    [InlineData(0x80000000u, 0x80, -2147483648.0)]
+    [InlineData(2147483647u, 0, 2147483647.0)]
+    [InlineData(100000u, 0x80, -100000.0)]
+    public void BINARY_TO_REAL_sur_quatre_octets(uint binary, byte sign, double expected)
+    {
+        MiniZ80 cpu = Cpu();
+        for (int k = 0; k < 4; k++)
+            cpu.Memory[RealA + k] = (byte)(binary >> (8 * k));
+        cpu.H = RealA >> 8;
+        cpu.L = RealA & 0xFF;
+        cpu.A = sign;
+        cpu.Call(EntryOf(0xBD67, cpu));
+        Assert.Equal(expected, GetReal(cpu, RealA));
+    }
+
+    [Fact]
+    public void Un_programme_avec_des_longs_va_sur_la_cartouche()
+    {
+        CartridgeResult result = Compiler.CompileToCartridge(
+            "10 LONG A,T\n20 DIM T(3)\n30 A=100000*3:T(1)=A\\7:X!=A:A=X!*2.5\n40 FOR A=1 TO 300000 STEP 100000:PRINT A;STR$(A):NEXT\n50 INPUT A:READ A\n60 DATA 2000000");
+        Assert.Empty(result.Diagnostics);
+        Assert.Empty(result.Problems);
+        Assert.NotNull(result.Cartridge);
+    }
 }

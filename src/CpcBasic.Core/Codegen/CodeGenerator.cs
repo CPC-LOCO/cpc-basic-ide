@@ -4961,11 +4961,12 @@ public static class CodeGenerator
                 statements.Add(new DebugPageStatement());
                 if (array)
                 {
-                    statements.Add(new PrintStatement(0, $"{key} : {arrays[key[..^2]] ?? "tableau"}  ", false));
+                    statements.Add(new PrintStatement(0, $"{key.Replace("&", "")} : {arrays[key[..^2]] ?? "tableau"}  ", false));
                     continue;
                 }
                 bool text = VariableNames.IsString(key);
-                statements.Add(new PrintStatement(0, text ? $"{key}=\"" : $"{key}=", false));
+                string shown = key.Replace("&", "");            // D245 : A& s'écrit A
+                statements.Add(new PrintStatement(0, text ? $"{shown}=\"" : $"{shown}=", false));
                 statements.Add(new PrintValueStatement(0, new VariableExpression(key), false));
                 statements.Add(new PrintStatement(0, text ? "\"  " : " ", false));
             }
@@ -4988,7 +4989,7 @@ public static class CodeGenerator
                 bool text = Types.IsString(item);
                 if (item is ArrayElementExpression element)
                 {
-                    statements.Add(new PrintStatement(0, element.Name + "(", false));
+                    statements.Add(new PrintStatement(0, element.Name.Replace("&", "") + "(", false));
                     for (int k = 0; k < element.Indexes.Count; k++)
                     {
                         if (k > 0)
@@ -4999,7 +5000,7 @@ public static class CodeGenerator
                     statements.Add(new PrintStatement(0, text ? ")=\"" : ")=", false));
                 }
                 else
-                    statements.Add(new PrintStatement(0, $"{((VariableExpression)item).Name}=" + (text ? "\"" : ""), false));
+                    statements.Add(new PrintStatement(0, $"{((VariableExpression)item).Name.Replace("&", "")}=" + (text ? "\"" : ""), false));
                 statements.Add(new PrintValueStatement(0, item, false));
                 statements.Add(new PrintStatement(0, text ? "\"  " : " ", false));
             }

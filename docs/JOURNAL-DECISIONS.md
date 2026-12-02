@@ -1928,6 +1928,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `Ast.cs` (case de tableau longue), `Parser.cs` (FOR long), `CodeGenerator.cs` (cases, FOR, NEXT, READ, INPUT, LongNeedsLine), `LongRuntime.cs` (LongInput : LIN), `RuntimeLibrary.cs` (taille 4), `Z80Emitter.cs`. Tests : `LongTests.cs` (35 cas de plus). Exemple : `examples\long4.bas`.
 - Reste : étape 4 (cartouche GX4000, DEBUG, liste des variables F4).
 
+## D245 : entiers longs, étape 4 : cartouche GX4000, DEBUG, liste des variables — LONG terminé (2 déc. 2026) (suite de D244 ; Validé le 2 déc. 2026 : 2504 tests réussis ; examples\long3.bas en cartouche dans AMSpiriT : même écran que dans WinAPE)
+
+- **Cartouche GX4000 :** les routines des longs sont du Z80 sans ROM ; le passage avec les nombres à virgule utilise REAL FIX et BINARY TO REAL, que notre système (D196) fait déjà sur 32 bits : vérifié par des tests (2147483648, 4294967295, -2147483648...) et par long3.bas dans AMSpiriT.
+- **DEBUG :** un long s'affiche avec le nom écrit dans le programme (A= 100000, T(1)=-3000000), jamais avec le nom interne A&.
+- **Liste des variables (F4) :** « entier long », « tableau d'entiers longs », adresse « 4 octets, poids faible en premier ».
+- **Entiers longs terminés** (D241 à D245) : LONG, calculs, comparaisons, PRINT, STR$, mélanges, tableaux, FOR, READ, INPUT, CALL et RSX (@L), cartouche, DEBUG, F4. Pas fait (non demandé) : MIN, MAX et les autres fonctions avec un long au-delà de 16 bits (le long y passe s'il tient, sinon « Overflow »).
+- Fait : `VariableList.cs`, `CodeGenerator.cs` (DEBUG). Tests : `Gx4000SystemTests.cs` (8 cas), `LongTests.cs` (2 cas).
+
 ---
 
 ## Notes de fin de session (modèle)

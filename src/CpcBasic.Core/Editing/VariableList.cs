@@ -160,12 +160,13 @@ public static class VariableList
             bool array = key.EndsWith("()");
             string name = array ? key[..^2] : key;
             string type = bytes.Contains(name) ? "octet (0 à 255)"
+                : name.EndsWith('&') ? "entier long"                    // D245 : LONG A
                 : name.EndsWith('$') ? "texte"
                 : name.EndsWith('!') ? "nombre à virgule"
                 : "entier";
             if (!array)
                 return type;
-            string of = type switch { "texte" => "de textes", "nombre à virgule" => "de nombres à virgule", "octet (0 à 255)" => "d'octets", _ => "d'entiers" };
+            string of = type switch { "texte" => "de textes", "nombre à virgule" => "de nombres à virgule", "octet (0 à 255)" => "d'octets", "entier long" => "d'entiers longs", _ => "d'entiers" };
             Info info = all[key];
             return info.Sizes is null ? $"tableau {of}" : $"tableau {of} ({info.Sizes})";
         }
@@ -189,6 +190,7 @@ public static class VariableList
                 : bytes.Contains(name) ? "1 octet"
                 : name.EndsWith('$') ? "fiche de 3 octets : longueur, puis adresse des lettres"
                 : name.EndsWith('!') ? "5 octets, nombre à virgule du Locomotive"
+                : name.EndsWith('&') ? "4 octets, poids faible en premier"
                 : "2 octets, poids faible en premier";
             return $" ({what})";
         }
@@ -207,22 +209,25 @@ public static class VariableList
             {
                 string empty = key.Contains('$') ? "un texte vide" : "0";
                 string? near = Near(key, all.Keys.Where(k => all[k].Set.Count > 0));
-                string hint = near is null ? "" : $" Faute de frappe pour {near} ?";
-                result.Add(new VariableLine($"⚠ {Start(key)}{key} : {Kind(key)}. Utilisée {Lines(info.Used)}, mais ne reçoit jamais de valeur (elle vaut toujours {empty}).{hint}{Address(key)}",
+                string hint = near is null ? "" : $" Faute de frappe pour {Shown(near)} ?";
+                result.Add(new VariableLine($"⚠ {Start(key)}{Shown(key)} : {Kind(key)}. Utilisée {Lines(info.Used)}, mais ne reçoit jamais de valeur (elle vaut toujours {empty}).{hint}{Address(key)}",
                                             first, true, AddressText(key)));
             }
             else if (info.Used.Count == 0)
-                result.Add(new VariableLine($"⚠ {Start(key)}{key} : {Kind(key)}. Reçoit une valeur {Lines(info.Set)}, mais n'est jamais utilisée.{Address(key)}", first, true, AddressText(key)));
+                result.Add(new VariableLine($"⚠ {Start(key)}{Shown(key)} : {Kind(key)}. Reçoit une valeur {Lines(info.Set)}, mais n'est jamais utilisée.{Address(key)}", first, true, AddressText(key)));
             else
-                result.Add(new VariableLine($"{Start(key)}{key} : {Kind(key)}. Reçoit une valeur {Lines(info.Set)} ; utilisée {Lines(info.Used)}.{Address(key)}", first, false, AddressText(key)));
+                result.Add(new VariableLine($"{Start(key)}{Shown(key)} : {Kind(key)}. Reçoit une valeur {Lines(info.Set)} ; utilisée {Lines(info.Used)}.{Address(key)}", first, false, AddressText(key)));
         }
         return result;
     }
 
+    // D245 : un long s'appelle A& à l'intérieur du compilateur ; on montre le nom écrit dans le programme
+    static string Shown(string key) => key.Replace("&", "");
+
     // Un autre nom de la même sorte (variable ou tableau, même signe) à une lettre près, ou avec deux lettres échangées
     static string? Near(string key, IEnumerable<string> candidates)
     {
-        if (key.TrimEnd('(', ')', '$', '!', '%').Length < 3)
+        if (key.TrimEnd('(', ')', '$', '!', '%', '&').Length < 3)
             return null;
         foreach (string other in candidates)
         {
@@ -237,7 +242,7 @@ public static class VariableList
     static char Sign(string key)
     {
         string name = key.EndsWith("()") ? key[..^2] : key;
-        return name.Length > 0 && name[^1] is '$' or '!' or '%' ? name[^1] : ' ';
+        return name.Length > 0 && name[^1] is '$' or '!' or '%' or '&' ? name[^1] : ' ';
     }
 
     // Distance d'édition avec échange de deux lettres voisines (SCOER / SCORE : 1)

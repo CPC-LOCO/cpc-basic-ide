@@ -5,6 +5,7 @@
 
 using System.Collections.Generic;
 using System.Linq;
+using CpcBasic.Core;
 using CpcBasic.Core.Codegen;
 using CpcBasic.Core.Language;
 using Xunit;
@@ -227,6 +228,38 @@ public class LongTests
     public void CALL_avec_un_long_trop_grand_donne_Overflow()
     {
         Assert.Equal("Overflow in 30\r\n", Run("10 LONG L\n20 L=40000\n30 CALL &BB18,L"));
+    }
+
+    // ---------- étape 4 (D245) : DEBUG et liste des variables (F4) ----------
+
+    [Fact]
+    public void DEBUG_montre_un_long_avec_son_nom_ecrit()
+    {
+        var on = new CompilerOptions(Debug: true);
+        AnalysisResult analysis = BasicAnalyzer.Analyze("10 LONG A,T\n20 DIM T(2):A=100000:T(1)=-3000000\n30 DEBUG A,T(1)\n40 DEBUG", on);
+        Assert.False(analysis.HasErrors, string.Join(" / ", analysis.Diagnostics.Select(d => d.Message)));
+        GeneratedProgram program = CodeGenerator.Generate(analysis.Program, Origin, on);
+        var cpu = new MiniZ80();
+        cpu.Load(program.Code, Origin);
+        cpu.Memory[0xBB18] = 0xC9;
+        foreach (char key in "          ")
+            cpu.KeyQueue.Enqueue((byte)key);           // DEBUG attend ESPACE après chaque arrêt
+        cpu.Call(Origin);
+        string output = cpu.Output.ToString();
+        Assert.Contains("A= 100000 ", output);
+        Assert.Contains("T(1)=-3000000 ", output);
+        Assert.Contains("T() : 3 cases", output);
+        Assert.DoesNotContain("&", output);
+    }
+
+    [Fact]
+    public void La_liste_des_variables_montre_les_longs()
+    {
+        string[] texts = CpcBasic.Core.Editing.VariableList.Build("10 LONG A,T\n20 DIM T(5)\n30 A=100000:T(1)=A\n40 PRINT A;T(1)",
+                                                                  withAddresses: false).Select(v => v.Text).ToArray();
+        Assert.Contains("A : entier long. Reçoit une valeur ligne 30 ; utilisée lignes 30, 40.", texts);
+        Assert.Contains(texts, t => t.StartsWith("T() : tableau d'entiers longs"));
+        Assert.DoesNotContain(texts, t => t.Contains('&'));
     }
 
     [Fact]
