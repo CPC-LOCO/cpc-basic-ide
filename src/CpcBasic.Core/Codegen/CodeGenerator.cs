@@ -110,7 +110,8 @@ public static class CodeGenerator
             {
                 VarType type = declared.TryGetValue(name, out VarType declaredType) ? declaredType
                     : VariableNames.IsString(name) ? VarType.String
-                    : VariableNames.IsReal(name) ? VarType.Real : VarType.Integer;
+                    : VariableNames.IsReal(name) ? VarType.Real
+                    : VariableNames.IsLong(name) ? VarType.Long : VarType.Integer;      // D241
                 slot = new VariableSlot($"var_{slots.Count}", type);
                 variables[name] = slot;
                 slots.Add(slot);
@@ -727,12 +728,17 @@ public static class CodeGenerator
             }
         }
 
-        // Variable -> HL (un octet est étendu à 16 bits)
+        // Variable -> HL (un octet est étendu à 16 bits ; un long doit tenir dans 16 bits, D241)
         void EmitLoad(VariableSlot slot)
         {
             if (slot.Type == VarType.Integer)
             {
                 emitter.LdHlMem(slot.Label);
+            }
+            else if (slot.Type == VarType.Long)
+            {
+                EmitLoadLong(slot.Label);
+                EmitLongToInt();
             }
             else
             {
@@ -742,17 +748,139 @@ public static class CodeGenerator
             }
         }
 
-        // HL -> variable (pour un octet, on garde l'octet de poids faible : modulo 256)
+        // HL -> variable (pour un octet, on garde l'octet de poids faible : modulo 256 ; un long reçoit HL avec son signe)
         void EmitStore(VariableSlot slot)
         {
             if (slot.Type == VarType.Integer)
             {
                 emitter.LdMemHl(slot.Label);
             }
+            else if (slot.Type == VarType.Long)
+            {
+                EmitExtendToLong();
+                EmitStoreLong(slot.Label);
+            }
             else
             {
                 emitter.LdAL();
                 emitter.LdMemA(slot.Label);
+            }
+        }
+
+        // ---------- Entiers longs (D241) : une valeur longue se calcule dans DE:HL (DE = les 16 bits du haut) ----------
+
+        void EmitLoadLong(string label)
+        {
+            emitter.LdHlMem(label);
+            emitter.LdDeMemAt(label, 2);
+        }
+
+        void EmitStoreLong(string label)
+        {
+            emitter.LdMemHl(label);
+            emitter.LdMemDeAt(label, 2);
+        }
+
+        // HL (entier normal) -> DE:HL avec son signe
+        void EmitExtendToLong()
+        {
+            emitter.LdAH();
+            emitter.Rla();
+            emitter.SbcAA();
+            emitter.LdDA();
+            emitter.LdEA();
+        }
+
+        // DE:HL -> HL, « Overflow » s'il ne tient pas de -32768 à 32767
+        void EmitLongToInt()
+        {
+            required.Add(RuntimeLibrary.LongName);
+            emitter.CallLabel(LongRuntime.ToIntLabel);
+        }
+
+        void EmitLongConstant(long value)
+        {
+            emitter.LdHlImm((int)(value & 0xFFFF));
+            emitter.LdDeImm((int)((value >> 16) & 0xFFFF));
+        }
+
+        // Valeur d'un calcul long (ou entier) dans DE:HL
+        void EmitLong(Expression expression)
+        {
+            if (Types.IsLongConstant(expression, out long constant))
+            {
+                EmitLongConstant(constant);
+                return;
+            }
+            switch (expression)
+            {
+                case NumberExpression number:
+                    EmitLongConstant(number.Value);
+                    return;
+                case VariableExpression variable when VariableNames.IsLong(variable.Name):
+                    EmitLoadLong(Slot(variable.Name).Label);
+                    return;
+                case BinaryExpression { Operator: BinaryOperator.Subtract, Left: NumberExpression { Value: 0 } } negate
+                    when Types.IsLong(negate.Right):
+                    EmitLong(negate.Right);                 // - L
+                    required.Add(RuntimeLibrary.LongName);
+                    emitter.CallLabel(LongRuntime.NegateLabel);
+                    return;
+                case BinaryExpression binary when Types.IsLong(binary):
+                {
+                    bool add = binary.Operator == BinaryOperator.Add;
+                    EmitLong(binary.Left);
+                    if (Types.IsLongConstant(binary.Right, out long k) || binary.Right is NumberExpression)
+                    {
+                        // nombre écrit : ajouté (ou son opposé) directement
+                        long v = binary.Right is NumberExpression n ? n.Value : k;
+                        if (!add)
+                            v = -v;
+                        emitter.LdBcImm((int)(v & 0xFFFF));
+                        emitter.AddHlBc();
+                        emitter.ExDeHl();
+                        emitter.LdBcImm((int)((v >> 16) & 0xFFFF));
+                        emitter.AdcHlBc();
+                        emitter.ExDeHl();
+                        return;
+                    }
+                    string? rightLabel = binary.Right is VariableExpression rv && VariableNames.IsLong(rv.Name)
+                        ? Slot(rv.Name).Label : null;
+                    if (rightLabel is null)
+                    {
+                        emitter.PushDe();
+                        emitter.PushHl();
+                        EmitLong(binary.Right);
+                        required.Add(RuntimeLibrary.LongName);
+                        emitter.LdMemHl(LongRuntime.RbLabel);
+                        emitter.LdMemDeAt(LongRuntime.RbLabel, 2);
+                        emitter.PopHl();
+                        emitter.PopDe();
+                        rightLabel = LongRuntime.RbLabel;
+                    }
+                    emitter.LdBcMemAt(rightLabel, 0);
+                    if (add)
+                    {
+                        emitter.AddHlBc();
+                        emitter.ExDeHl();
+                        emitter.LdBcMemAt(rightLabel, 2);
+                        emitter.AdcHlBc();
+                    }
+                    else
+                    {
+                        emitter.OrA();
+                        emitter.SbcHlBc();
+                        emitter.ExDeHl();
+                        emitter.LdBcMemAt(rightLabel, 2);
+                        emitter.SbcHlBc();
+                    }
+                    emitter.ExDeHl();
+                    return;
+                }
+                default:
+                    EmitExpression(expression);             // entier normal (ou à virgule ramené à un entier)
+                    EmitExtendToLong();
+                    return;
             }
         }
 
@@ -1015,6 +1143,12 @@ public static class CodeGenerator
             if (expression is CallExpression { Function: "TIME!" })
             {
                 emitter.CallAddress(RuntimeLibrary.KlTimePlease);   // TIME (F8) là où il faut un entier : les 16 bits du bas (D097)
+                return;
+            }
+            if (Types.IsLong(expression))
+            {
+                EmitLong(expression);                               // long là où il faut un entier : « Overflow » s'il ne tient pas (D241)
+                EmitLongToInt();
                 return;
             }
             if (Types.IsReal(expression))
@@ -1573,7 +1707,27 @@ public static class CodeGenerator
             bool swap = comparison.Operator is CompareOperator.Greater or CompareOperator.LessOrEqual;
 
             Expression rightSide = comparison.Right;
-            if (Types.IsString(comparison.Left))
+            if ((Types.IsLong(comparison.Left) || Types.IsLong(comparison.Right))
+                && Types.IsWhole(comparison.Left) && Types.IsWhole(comparison.Right))
+            {
+                // Entiers longs (D241) : LCMP rend A = 1, 0 ou &FF ; HL = A avec son signe, comparé à 0
+                EmitLong(comparison.Left);
+                emitter.PushDe();
+                emitter.PushHl();
+                EmitLong(comparison.Right);
+                required.Add(RuntimeLibrary.LongName);
+                emitter.LdMemHl(LongRuntime.RbLabel);
+                emitter.LdMemDeAt(LongRuntime.RbLabel, 2);
+                emitter.PopHl();
+                emitter.PopDe();
+                emitter.CallLabel(LongRuntime.CompareLabel);
+                emitter.LdLA();
+                emitter.AddAA();
+                emitter.SbcAA();
+                emitter.LdHA();
+                rightSide = new NumberExpression(0);
+            }
+            else if (Types.IsString(comparison.Left))
             {
                 // Deux textes (D062) : HL = -1, 0 ou 1, puis on compare HL avec 0
                 EmitString(comparison.Left);
@@ -2750,6 +2904,7 @@ public static class CodeGenerator
                 || (usesHeap && statement is ScreenStatement { Command: "MEMORY" })
                 || statement is ScreenStatement { Command: "MEMORY", Arguments: [not NumberExpression] }   // D125
                 || statement is ScreenStatement { Command: "POKE" or "OUT", Arguments: [_, not NumberExpression] }   // D128
+                || AstWalker.All(statement).Any(x => x is VariableExpression lv && VariableNames.IsLong(lv.Name))   // D241 : Overflow
                 || statement is ScreenStatement { Command: "MODE" or "PEN" or "PAPER" or "LOCATE" or "INK" or "BORDER" } screenCheck
                    && screenCheck.Arguments.Take(screenCheck.Command == "PEN" ? 1 : 3).Any(x => x is not NumberExpression)   // D236
                 || statement is ScreenStatement { Command: "CIRCLE", Arguments: [_, _, not NumberExpression, ..] }   // D130
@@ -3256,6 +3411,14 @@ public static class CodeGenerator
                         EmitText("\r\n");
                     break;
 
+                case PrintValueStatement printValue when Types.IsLong(printValue.Value):
+                    EmitLong(printValue.Value);                     // PRINT d'un long (D241)
+                    required.Add(RuntimeLibrary.LongName);
+                    emitter.CallLabel(LongRuntime.PrintLabel);
+                    if (printValue.NewLine)
+                        EmitText("\r\n");
+                    break;
+
                 case PrintValueStatement printValue:
                     EmitExpression(printValue.Value);
                     required.Add(RuntimeLibrary.PrintIntName);
@@ -3270,6 +3433,11 @@ public static class CodeGenerator
                     EmitString(assign.Value);                       // A$ = texte (D062)
                     emitter.LdDeLabel(Slot(assign.Variable).Label);
                     emitter.CallLabel(RuntimeLibrary.StrAssignLabel);
+                    break;
+
+                case AssignStatement assign when VariableNames.IsLong(assign.Variable):
+                    EmitLong(assign.Value);                         // A& = valeur (D241)
+                    EmitStoreLong(Slot(assign.Variable).Label);
                     break;
 
                 case AssignStatement assign when VariableNames.IsReal(assign.Variable):
@@ -3405,7 +3573,7 @@ public static class CodeGenerator
                     }
                     break;
 
-                case VariableDeclareStatement or OptionExplicitStatement:   // D233 : aucun code
+                case VariableDeclareStatement or OptionExplicitStatement or LongStatement:   // D233, D241 : aucun code
                     break;
 
                 case DeclareStatement declare:
@@ -4192,7 +4360,7 @@ public static class CodeGenerator
                 emitter.LdBcImm(size - 1);
                 emitter.Ldir();
             }
-            Zero("vars_start", slots.Sum(slot => slot.Type switch { VarType.Byte => 1, VarType.String => 3, VarType.Real => 5, _ => 2 }));
+            Zero("vars_start", slots.Sum(slot => slot.Type switch { VarType.Byte => 1, VarType.String => 3, VarType.Real => 5, VarType.Long => 4, _ => 2 }));
             Zero("arrays_start", arrays.Values.Sum(a => 2 + 2 * a.Dimensions));
             if (usesHeap)
             {
@@ -4293,7 +4461,7 @@ public static class CodeGenerator
         foreach (VariableSlot slot in slots)
         {
             emitter.Label(slot.Label);
-            emitter.Reserve(slot.Type switch { VarType.Byte => 1, VarType.String => 3, VarType.Real => 5, _ => 2 });
+            emitter.Reserve(slot.Type switch { VarType.Byte => 1, VarType.String => 3, VarType.Real => 5, VarType.Long => 4, _ => 2 });
         }
 
         // Nombres à virgule : cases de calcul, puis nombres écrits dans le programme (D068)
@@ -4408,7 +4576,7 @@ public static class CodeGenerator
     /// MOVE et MOVER sans stylo ne changent que notre curseur gardé (D212).
     /// </summary>
     static bool SafeForPlot(Statement statement) => statement is AssignStatement or ArrayAssignStatement or DeclareStatement
-        or VariableDeclareStatement or OptionExplicitStatement
+        or VariableDeclareStatement or OptionExplicitStatement or LongStatement
         or ForStatement or NextStatement or WhileStatement or WendStatement or RepeatStatement or UntilStatement or DoStatement
         or LoopStatement or ExitStatement or ContinueStatement or IfStatement or ElseStatement or EndIfStatement
         or SelectStatement or CaseStatement or CaseElseStatement or EndSelectStatement or GotoStatement or GosubStatement
@@ -4433,8 +4601,61 @@ public static class CodeGenerator
     // Taille d'une case de tableau : 2 (entier), 3 (fiche de texte, D065), 5 (nombre à virgule, D070)
     static int ElementBytes(string name) => VariableNames.IsString(name) ? 3 : VariableNames.IsReal(name) ? 5 : 2;
 
-    static bool StatementUsesReals(Statement statement) =>
-        AstWalker.All(statement).Any(Types.IsReal)
+    static bool StatementUsesReals(Statement statement)
+    {
+        HashSet<Expression> longConstants = LongContextConstants(statement);
+        return AstWalker.All(statement).Any(x => Types.IsReal(x) && !longConstants.Contains(x))
+            || OtherRealUses(statement);
+    }
+
+    // D241 : les nombres écrits (100000) qui servent dans un calcul long ne demandent pas les calculs à virgule
+    static HashSet<Expression> LongContextConstants(Statement statement)
+    {
+        var found = new HashSet<Expression>(ReferenceEqualityComparer.Instance);
+        void Add(Expression e)
+        {
+            if (Types.IsLongConstant(e, out _))
+                found.Add(e);
+        }
+        void Pair(Expression left, Expression right)
+        {
+            if ((Types.IsLong(left) || Types.IsLong(right)) && Types.IsWhole(left) && Types.IsWhole(right))
+            {
+                Add(left);
+                Add(right);
+            }
+        }
+        void Walk(Condition? condition)
+        {
+            switch (condition)
+            {
+                case ComparisonCondition c: Pair(c.Left, c.Right); break;
+                case AndCondition a: Walk(a.Left); Walk(a.Right); break;
+                case OrCondition o: Walk(o.Left); Walk(o.Right); break;
+            }
+        }
+        if (statement is AssignStatement assign && VariableNames.IsLong(assign.Variable))
+            Add(assign.Value);
+        foreach (Expression x in AstWalker.All(statement))
+        {
+            if (x is BinaryExpression binary && Types.IsLong(binary))
+            {
+                Add(binary.Left);
+                Add(binary.Right);
+            }
+            else if (x is CompareExpression compare)
+            {
+                Pair(compare.Left, compare.Right);
+            }
+        }
+        foreach (System.Reflection.PropertyInfo property in statement.GetType().GetProperties())
+            if (typeof(Condition).IsAssignableFrom(property.PropertyType))
+                Walk(property.GetValue(statement) as Condition);
+        return found;
+    }
+
+    static bool OtherRealUses(Statement statement) =>
+        false
         || statement is ScreenStatement { Command: "DEG" or "RAD" }
         || statement is PrintUsingNumberStatement                   // PRINT USING : calculs par la ROM (D074)
         || AstWalker.All(statement).Any(x => x is CallExpression { Function: "DEC$" })   // D103

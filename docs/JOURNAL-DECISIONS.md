@@ -1886,6 +1886,17 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Cochée :** erreurs du programme ouvert rangée par rangée, puis celles des autres fichiers (RUN "nom", D087) fichier par fichier ; deux erreurs de la même rangée gardent leur ordre. Pour F5, Ctrl+F5 et Maj+F5.
 - Fait : `MainWindow.axaml` (SortMenu), `MainWindow.axaml.cs` (OnSortClick, Ordered), `EditorSettings.cs`. Le compilateur ne change pas.
 
+## D241 : entiers longs (32 bits), étape 1 : LONG, =, + et -, comparaisons, PRINT (2 déc. 2026) (question posée à l'utilisateur sur le forum : « peut-on calculer sur des entiers de 32 bits ? » ; demande de l'utilisateur : garder les calculs actuels et ajouter un type pour les entiers de plus de 16 bits ; « certaines commandes prennent la priorité d'intégration si elles modifient le comportement interne » ; nom LONG choisi, libre dans WinAPE (LONG=5 : Ready) ; Validé le 2 déc. 2026 : 2435 tests réussis ; examples\long.bas dans WinAPE : écran attendu)
+
+- **Forme :** `LONG A, B` (comme BYTE, sans signe après le nom). LONG vaut pour tout le programme, comme DEFINT : avant la lecture, A devient en interne A& partout (signe qu'on ne peut pas taper dans un nom ; « & » ajouté aux signes de type, HasSuffix). A% reste un entier normal. Avec OPTION EXPLICIT, LONG compte comme une déclaration. Mot réservé : LONG.
+- **Valeurs :** de -2147483648 à 2147483647, 4 octets par variable. Un nombre écrit plus grand que 32767 (100000) compte comme entier dans un calcul long ; un nombre à virgule écrit, rangé dans un long, est arrondi comme le Locomotive ; au-delà des limites : erreur à la compilation (« Un entier long (LONG) va de -2147483648 à 2147483647 »).
+- **Calculs (étape 1) :** =, + et - sur 32 bits (dans DE:HL, la valeur de droite dans une case de 4 octets ; nombre écrit ou variable longue à droite : sans passer par la pile) ; - devant ; comparaisons par LCMP (même chemin que les nombres à virgule : A = 1, 0 ou &FF). Un calcul qui dépasse repart de l'autre côté, sans message (comme nos entiers de 16 bits ; D174, la vitesse d'abord).
+- **Mélanges :** entier normal et long : long (l'entier garde son signe) ; long rangé dans un entier normal (ou là où il faut un entier : POKE, commandes...) : « Overflow in N » s'il ne tient pas de -32768 à 32767 (comme le Locomotive pour A%). Pour l'instant, un nombre à virgule calculé dans un long passe par un entier normal (étape 3).
+- **PRINT :** comme un entier (signe ou espace, les chiffres, un espace ; à la ligne s'il ne tient pas, D073), tous les chiffres : le vrai BASIC écrirait 2.14748365E+09 au-delà de 9 chiffres (nombre à virgule), notre long écrit 2147483647.
+- **Place :** les nombres écrits qui servent dans un calcul long n'ajoutent plus les calculs à virgule au programme (défaut trouvé par un test : plusieurs Ko pour rien).
+- **Étapes suivantes :** 2 : * \ / MOD ABS SGN ; 3 : tableaux, FOR, INPUT, STR$, VAL, DATA et READ, mélange avec les nombres à virgule ; 4 : cartouche GX4000, DEBUG, liste des variables (F4).
+- Fait : `Ast.cs` (VarType.Long, VariableNames.IsLong, Types.IsLong / IsWhole / IsLongConstant, LongStatement), `Parser.cs` (ApplyLongNames, ParseLongDeclaration, LongConstant, OPTION EXPLICIT), `Diagnostic.cs`, `CodeGenerator.cs` (EmitLong, EmitCompare, affectation, PRINT, LongContextConstants), `Z80Emitter.cs` (accès à étiquette + 2), `LongRuntime.cs` (nouveau : LCMP, LNEG, L2I, LSTR, LPRINT), `RuntimeLibrary.cs`. Tests : `LongTests.cs` (36 cas). Exemple : `examples\long.bas`.
+
 ---
 
 ## Notes de fin de session (modèle)

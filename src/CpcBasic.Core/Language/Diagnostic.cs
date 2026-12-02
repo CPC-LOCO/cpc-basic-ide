@@ -186,15 +186,17 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
         DiagnosticCode.ExpectedClosingParenthesis =>
             $"{(Context.Length == 0 ? "il" : $"Dans {Context}, il")} manque une parenthèse fermante « ) ».",
         DiagnosticCode.NumberOutOfRange =>
-            $"le nombre {Argument} est hors limites. Un entier va de -32768 à 32767.",
+            Context == "LONG"
+                ? $"le nombre {Argument} est hors limites. Un entier long (LONG) va de -2147483648 à 2147483647."
+                : $"le nombre {Argument} est hors limites. Un entier va de -32768 à 32767.",
         DiagnosticCode.ByteOutOfRange =>
             $"{Argument} ne tient pas dans une variable BYTE, qui va de 0 à 255.",
         DiagnosticCode.UnsupportedVariableType =>
             $"le type de « {Argument} » n'existe pas encore. Seuls les entiers (A ou A%) et les variables BYTE sont gérés.",
         DiagnosticCode.ExpectedVariableName =>
-            $"un nom de variable est attendu après BYTE (ou après une virgule).{Why}",
+            $"un nom de variable est attendu après {(Context.Length == 0 ? "BYTE" : Context)} (ou après une virgule).{Why}",
         DiagnosticCode.SuffixNotAllowedInDeclaration =>
-            $"« {Argument} » : une variable BYTE se déclare sans suffixe. Écrivez simplement le nom.",
+            $"« {Argument} » : une variable {(Context.Length == 0 ? "BYTE" : Context)} se déclare sans suffixe ($, % ou !). Écrivez simplement le nom.",
         DiagnosticCode.AlreadyDeclared =>
             $"la variable « {Argument} » est déjà déclarée BYTE.",
         DiagnosticCode.DeclaredAfterUse =>

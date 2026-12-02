@@ -229,6 +229,13 @@ public sealed class Z80Emitter
     public void LdLB() => code.Add(0x68);                                                        // LD L,B (D065)
 
     public void LdDeMem(string label) { code.Add(0xED); code.Add(0x5B); AddAbsolute(label); }           // LD DE,(étiquette)
+    // D241 : entiers longs, 4 octets (les 2 du haut à étiquette + 2)
+    public void LdHlMemAt(string label, int addend) { code.Add(0x2A); AbsoluteWord(label, addend); }            // LD HL,(étiquette+n)
+    public void LdMemHlAt(string label, int addend) { code.Add(0x22); AbsoluteWord(label, addend); }            // LD (étiquette+n),HL
+    public void LdDeMemAt(string label, int addend) { code.Add(0xED); code.Add(0x5B); AbsoluteWord(label, addend); }   // LD DE,(étiquette+n)
+    public void LdMemDeAt(string label, int addend) { code.Add(0xED); code.Add(0x53); AbsoluteWord(label, addend); }   // LD (étiquette+n),DE
+    public void LdBcMemAt(string label, int addend) { code.Add(0xED); code.Add(0x4B); AbsoluteWord(label, addend); }   // LD BC,(étiquette+n)
+    public void AdcHlBc() { code.Add(0xED); code.Add(0x4A); }      // ADC HL,BC
 
     // Nombres à virgule (lot F1b, D068)
     public void SlaMemHl() { code.Add(0xCB); code.Add(0x26); }                                   // SLA (HL)

@@ -15,7 +15,12 @@ public enum VarType
     /// <summary>Texte : A$ (lot E, D062). Fiche de 3 octets comme le Locomotive : longueur, puis adresse des lettres.</summary>
     String,
     /// <summary>Nombre à virgule : A! (lot F1b, D068). 5 octets comme le Locomotive.</summary>
-    Real
+    Real,
+    /// <summary>
+    /// Entier long (D241) : LONG A, 4 octets, de -2 147 483 648 à 2 147 483 647. Le nom reçoit en interne le signe « & »
+    /// (A devient A&amp;), que l'on ne peut pas taper dans un nom.
+    /// </summary>
+    Long
 }
 
 public static class VariableNames
@@ -29,8 +34,11 @@ public static class VariableNames
     /// <summary>Vrai pour une variable texte (A$).</summary>
     public static bool IsString(string name) => name[^1] == '$';
 
-    /// <summary>Vrai si le nom se termine par un suffixe de type ($, % ou !).</summary>
-    public static bool HasSuffix(string name) => name[^1] is '$' or '%' or '!';
+    /// <summary>Vrai pour une variable entier long (LONG A : nom interne A&amp;, D241).</summary>
+    public static bool IsLong(string name) => name[^1] == '&';
+
+    /// <summary>Vrai si le nom se termine par un suffixe de type ($, %, ! ; &amp; pour un long, D241).</summary>
+    public static bool HasSuffix(string name) => name[^1] is '$' or '%' or '!' or '&';
 }
 
 /// <summary>Une instruction du programme. SourceLine est la ligne de l'éditeur (à partir de 1).</summary>
@@ -87,6 +95,9 @@ public sealed record AssignStatement(int SourceLine, string Variable, Expression
 
 /// <summary>BYTE a, b : déclare des variables octet (0 à 255). Ne produit aucun code.</summary>
 public sealed record DeclareStatement(int SourceLine, IReadOnlyList<string> Names) : Statement(SourceLine);
+
+/// <summary>LONG a, b (D241) : déclare des entiers longs (32 bits) ; les noms sont déjà écrits A&amp;, B&amp;. Aucun code.</summary>
+public sealed record LongStatement(int SourceLine, IReadOnlyList<string> Names) : Statement(SourceLine);
 
 /// <summary>DECLARE A, B$, C! (D233) : variables simples déclarées ; aucun code. Avec OPTION EXPLICIT, obligatoire.</summary>
 public sealed record VariableDeclareStatement(int SourceLine, IReadOnlyList<string> Names) : Statement(SourceLine);
@@ -382,6 +393,7 @@ public static class Types
     /// </summary>
     public static bool IsReal(Expression expression) => expression switch
     {
+        BinaryExpression longBinary when IsLong(longBinary) => false,   // D241 : L + 100000 reste un long
         RealNumberExpression => true,
         VariableExpression variable => VariableNames.IsReal(variable.Name),
         ArrayElementExpression element => VariableNames.IsReal(element.Name),      // T!(3) (D070)
@@ -402,6 +414,35 @@ public static class Types
         UserFunctionExpression user => VariableNames.IsReal(user.Function.Name),   // FNR! (D095)
         _ => false
     };
+
+    /// <summary>
+    /// D241 : vrai si l'expression donne un entier long : une variable LONG, ou + et - dont un côté est long et l'autre
+    /// entier (un nombre écrit sans partie après la virgule, comme 100000, compte comme entier). Un côté à virgule
+    /// (A!, 2.5) donne un nombre à virgule.
+    /// </summary>
+    public static bool IsLong(Expression expression) => expression switch
+    {
+        VariableExpression variable => VariableNames.IsLong(variable.Name),
+        BinaryExpression binary => binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
+                                   && (IsLong(binary.Left) || IsLong(binary.Right))
+                                   && IsWhole(binary.Left) && IsWhole(binary.Right),
+        _ => false
+    };
+
+    /// <summary>D241 : un nombre entier : entier normal, long, ou nombre écrit sans virgule qui tient dans un long.</summary>
+    public static bool IsWhole(Expression expression) =>
+        !IsString(expression) && (IsLong(expression) || IsLongConstant(expression, out _) || !IsReal(expression));
+
+    /// <summary>D241 : nombre écrit entier (100000, -3000000) qui tient dans un long ; value = sa valeur.</summary>
+    public static bool IsLongConstant(Expression expression, out long value)
+    {
+        value = 0;
+        if (expression is not RealNumberExpression real || real.Value != Math.Floor(real.Value)
+            || real.Value < int.MinValue || real.Value > int.MaxValue)
+            return false;
+        value = (long)real.Value;
+        return true;
+    }
 
     /// <summary>Vrai si l'expression donne un texte.</summary>
     public static bool IsString(Expression expression) => expression switch

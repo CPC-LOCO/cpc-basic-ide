@@ -269,6 +269,7 @@ Ces mots sont **réservés** : une variable portant ce nom ne compile plus. Un p
 | `ISIN`, `ICOS` | sinus et cosinus rapides en entiers | Ajout du projet | ISIN(angle, échelle), ICOS(angle, échelle) : sinus ou cosinus x échelle, arrondi ; angle en degrés au degré près (table) ; environ 15 fois plus rapide que SIN et COS pour placer des points ; SIN et COS restent ceux du Locomotive (D142). |
 | `DECLARE` | déclare des variables simples | Ajout du projet | DECLARE A, B$, C! : sans code ; une seule fois, avant l'usage (D233). |
 | `OPTION EXPLICIT` | déclaration obligatoire | Ajout du projet | Tout au début du programme ; ensuite toute variable doit être déclarée par DECLARE, BYTE ou DIM (D233). |
+| `LONG` | entier long (32 bits) | Ajout du projet | LONG A, B : -2147483648 à 2147483647, 4 octets ; vaut pour tout le programme (A% reste un entier normal). Étape 1 (D241) : =, + et -, comparaisons, PRINT ; un long rangé dans un entier normal : Overflow s'il ne tient pas. Étapes suivantes : * \ / MOD ABS SGN, tableaux, FOR, INPUT, STR$, VAL, DATA, nombres à virgule, DEBUG. Mot réservé. |
 | `BYTE` | variable sur un octet | Ajout du projet | Déclaration obligatoire avant usage. `BYTE T` avant `DIM T(100)` : tableau d'octets, 0 à 255, 1 octet par case (D221). |
 | `EXIT / CONTINUE` | sortie / suite d'une boucle | Ajout du projet |  |
 | `END IF / ENDIF` | fin d'un IF en bloc | Ajout du projet |  |

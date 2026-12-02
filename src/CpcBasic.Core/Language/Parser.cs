@@ -20,7 +20,7 @@ namespace CpcBasic.Core.Language;
 /// </summary>
 public static class Parser
 {
-    static readonly HashSet<string> Commands = ["PRINT", "END", "LET", "BYTE", "FOR", "NEXT", "TO", "STEP", "EXIT", "CONTINUE", "IF", "THEN", "ELSE", "ENDIF", "AND", "OR",
+    static readonly HashSet<string> Commands = ["PRINT", "END", "LET", "BYTE", "LONG", "FOR", "NEXT", "TO", "STEP", "EXIT", "CONTINUE", "IF", "THEN", "ELSE", "ENDIF", "AND", "OR",
         "WHILE", "WEND", "REPEAT", "UNTIL", "DO", "LOOP", "MOD",
         "ABS", "SGN", "MIN", "MAX", "HIBYTE", "LOBYTE", "CLAMP", "RANDOM", "RANDOMIZE", "TIME",
         "MODE", "CLS", "LOCATE", "PEN", "PAPER", "INK", "BORDER",
@@ -242,6 +242,7 @@ public static class Parser
         realDivision = realByDefault;
         libraries = catalog;
         libraryUses = new Dictionary<string, int>(StringComparer.Ordinal);
+        tokens = ApplyLongNames(tokens);                // D241 : LONG A -> A& partout
         tokens = ApplyDefaultTypes(tokens, realByDefault);
         var statements = new List<Statement>();
         statementStarts = new HashSet<Statement>(ReferenceEqualityComparer.Instance);
@@ -519,6 +520,30 @@ public static class Parser
                 return letters;
             pos++;
         }
+    }
+
+    /// <summary>
+    /// D241 : les noms déclarés par LONG (LONG A, B) prennent le signe interne « & » partout dans le programme (A devient
+    /// A&), comme DEFINT donne le signe « % ». LONG vaut donc pour tout le programme. Un nom avec un signe ($, %, !) ne
+    /// change pas : A% reste un entier normal.
+    /// </summary>
+    static IReadOnlyList<Token> ApplyLongNames(IReadOnlyList<Token> tokens)
+    {
+        var longs = new HashSet<string>();
+        for (int i = 0; i < tokens.Count; i++)
+        {
+            if (tokens[i].Kind != TokenKind.Word || tokens[i].Text != "LONG")
+                continue;
+            for (int k = i + 1; k < tokens.Count && !IsStatementEnd(tokens[k]); k++)
+                if (tokens[k].Kind == TokenKind.Word && IsPlainVariableName(tokens[k].Text))
+                    longs.Add(tokens[k].Text);
+        }
+        if (longs.Count == 0)
+            return tokens;
+        var result = new List<Token>(tokens.Count);
+        foreach (Token t in tokens)
+            result.Add(t.Kind == TokenKind.Word && longs.Contains(t.Text) ? t with { Text = t.Text + "&" } : t);
+        return result;
     }
 
     static bool IsPlainVariableName(string word) =>
@@ -1230,6 +1255,9 @@ public static class Parser
             case "BYTE":
                 return ParseDeclaration(tokens, pos, statements, diagnostics);
 
+            case "LONG":                                // D241 : LONG A, B (noms déjà écrits A&, B&)
+                return ParseLongDeclaration(tokens, pos, statements, diagnostics);
+
             case "DECLARE":                             // D233 : DECLARE A, B$, C!
                 return ParseVariableDeclare(tokens, pos, statements, diagnostics);
 
@@ -1741,7 +1769,14 @@ public static class Parser
             return SkipToStatementEnd(tokens, pos);
         }
 
-        if (!VariableNames.IsString(name.Text) && !VariableNames.IsReal(name.Text)
+        if (VariableNames.IsLong(name.Text))
+        {
+            // D241 : A& = 100000 ; un nombre à virgule écrit est arrondi, il doit tenir dans un long
+            if (LongConstant(value, valueStart, diagnostics) is not Expression longValue)
+                return SkipToStatementEnd(tokens, pos);
+            value = longValue;
+        }
+        else if (!VariableNames.IsString(name.Text) && !VariableNames.IsReal(name.Text)
             && IntegerConstant(value, valueStart, diagnostics) is Expression whole)
             value = whole;                              // A% = 2.5 : 3 dès la compilation (D068)
         else if (!VariableNames.IsString(name.Text) && !VariableNames.IsReal(name.Text))
@@ -4055,6 +4090,10 @@ public static class Parser
                         declaredByDeclare.Add(name);
                     }
                     continue;
+                case LongStatement longs:               // D241 : LONG A vaut pour tout le programme
+                    foreach (string name in longs.Names)
+                        declared.Add(name);
+                    continue;
                 case DeclareStatement bytes:            // BYTE A : déclarée aussi (BYTE A deux fois : déjà vu par CheckDeclarations)
                     foreach (string name in bytes.Names)
                     {
@@ -4110,6 +4149,35 @@ public static class Parser
         }
 
         statements.Add(new DeclareStatement(line, names));
+        return pos;
+    }
+
+    // LONG a, b (D241) : les noms arrivent déjà avec leur « & » (ApplyLongNames) ; un nom avec $, % ou ! est refusé
+    static int ParseLongDeclaration(IReadOnlyList<Token> tokens, int pos,
+                                    List<Statement> statements, List<Diagnostic> diagnostics)
+    {
+        int line = tokens[pos].Line;
+        pos++;
+        var names = new List<string>();
+        while (true)
+        {
+            Token name = tokens[pos];
+            if (name.Kind != TokenKind.Word || !VariableNames.IsLong(name.Text))
+            {
+                diagnostics.Add(name.Kind == TokenKind.Word && VariableNames.HasSuffix(name.Text)
+                    ? new Diagnostic(DiagnosticCode.SuffixNotAllowedInDeclaration, name.Line, name.Text, "LONG")
+                    : new Diagnostic(DiagnosticCode.ExpectedVariableName, name.Line, Shown(name), "LONG"));
+                return SkipToStatementEnd(tokens, pos);
+            }
+            if (names.Contains(name.Text))
+                diagnostics.Add(new Diagnostic(DiagnosticCode.VariableDeclaredTwice, name.Line, name.Text[..^1]));
+            names.Add(name.Text);
+            pos++;
+            if (tokens[pos].Kind != TokenKind.Comma)
+                break;
+            pos++;
+        }
+        statements.Add(new LongStatement(line, names));
         return pos;
     }
 
@@ -4389,6 +4457,21 @@ public static class Parser
             return null;
         }
         return new NumberExpression((int)rounded);
+    }
+
+    // D241 : un nombre à virgule écrit, rangé dans un long : arrondi comme le Locomotive ; hors des limites d'un long : erreur
+    static Expression? LongConstant(Expression value, Token at, List<Diagnostic> diagnostics)
+    {
+        if (value is not RealNumberExpression real)
+            return value;
+        double rounded = Math.Round(real.Value, MidpointRounding.AwayFromZero);
+        if (rounded < int.MinValue || rounded > int.MaxValue)
+        {
+            diagnostics.Add(new Diagnostic(DiagnosticCode.NumberOutOfRange, at.Line,
+                                           real.Value.ToString(System.Globalization.CultureInfo.InvariantCulture), "LONG"));
+            return null;
+        }
+        return new RealNumberExpression(rounded);
     }
 
     // Les deux côtés d'une opération sur les nombres (AND, *, ^...) doivent être des nombres (lot E, D062)
