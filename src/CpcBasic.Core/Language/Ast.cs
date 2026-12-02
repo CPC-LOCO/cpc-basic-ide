@@ -394,6 +394,7 @@ public static class Types
     public static bool IsReal(Expression expression) => expression switch
     {
         BinaryExpression longBinary when IsLong(longBinary) => false,   // D241 : L + 100000 reste un long
+        CallExpression { Function: "ABS", Arguments: [Expression longArgument] } when IsLong(longArgument) => false,   // D242
         RealNumberExpression => true,
         VariableExpression variable => VariableNames.IsReal(variable.Name),
         ArrayElementExpression element => VariableNames.IsReal(element.Name),      // T!(3) (D070)
@@ -416,7 +417,7 @@ public static class Types
     };
 
     /// <summary>
-    /// D241 : vrai si l'expression donne un entier long : une variable LONG, ou + et - dont un côté est long et l'autre
+    /// D241, D242 : vrai si l'expression donne un entier long : une variable LONG, ABS d'un long, ou + - * / \ MOD dont un côté est long et l'autre
     /// entier (un nombre écrit sans partie après la virgule, comme 100000, compte comme entier). Un côté à virgule
     /// (A!, 2.5) donne un nombre à virgule.
     /// </summary>
@@ -424,8 +425,10 @@ public static class Types
     {
         VariableExpression variable => VariableNames.IsLong(variable.Name),
         BinaryExpression binary => binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
+                                       or BinaryOperator.Multiply or BinaryOperator.Divide or BinaryOperator.Modulo   // D242
                                    && (IsLong(binary.Left) || IsLong(binary.Right))
                                    && IsWhole(binary.Left) && IsWhole(binary.Right),
+        CallExpression { Function: "ABS", Arguments: [Expression argument] } => IsLong(argument),           // D242
         _ => false
     };
 

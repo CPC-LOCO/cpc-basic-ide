@@ -1897,6 +1897,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Étapes suivantes :** 2 : * \ / MOD ABS SGN ; 3 : tableaux, FOR, INPUT, STR$, VAL, DATA et READ, mélange avec les nombres à virgule ; 4 : cartouche GX4000, DEBUG, liste des variables (F4).
 - Fait : `Ast.cs` (VarType.Long, VariableNames.IsLong, Types.IsLong / IsWhole / IsLongConstant, LongStatement), `Parser.cs` (ApplyLongNames, ParseLongDeclaration, LongConstant, OPTION EXPLICIT), `Diagnostic.cs`, `CodeGenerator.cs` (EmitLong, EmitCompare, affectation, PRINT, LongContextConstants), `Z80Emitter.cs` (accès à étiquette + 2), `LongRuntime.cs` (nouveau : LCMP, LNEG, L2I, LSTR, LPRINT), `RuntimeLibrary.cs`. Tests : `LongTests.cs` (36 cas). Exemple : `examples\long.bas`.
 
+## D242 : entiers longs, étape 2 : * \ / MOD ABS SGN (2 déc. 2026) (suite de D241 ; Validé le 2 déc. 2026 : 2448 tests réussis ; examples\long2.bas dans WinAPE : écran attendu)
+
+- **\*** : les 32 bits du bas du produit, signe compris (un produit qui dépasse repart de l'autre côté, comme + et -). Routine LMUL (décalages et additions, 32 tours).
+- **\ et /** : division entière vers zéro, comme \ du Locomotive (-7\2 = -3) ; « / » entre longs reste entier (D174). Routine LDIV (division sans signe sur 32 tours, puis le signe).
+- **MOD** : le reste, avec le signe du dividende (-7 MOD 4 = -3, 1000000 MOD -7 = 1), comme le Locomotive.
+- **Diviseur 0** : « Division by zero », le programme continue (ou ON ERROR), comme les entiers normaux (D080) : quotient 0, reste = dividende.
+- **ABS** d'un long : un long ; **SGN** d'un long : -1, 0 ou 1 (entier normal).
+- Avec le réglage F8 (« / » à virgule, D066), L / 2 devient un calcul à virgule : il viendra avec le mélange longs / nombres à virgule (étape 3).
+- Fait : `Ast.cs` (Types.IsLong : * / \ MOD, ABS), `CodeGenerator.cs` (EmitLong, SGN), `LongRuntime.cs` (LMUL, LDIV, LMOD, LABS, LSGN). Tests : `LongTests.cs` (13 cas de plus). Exemple : `examples\long2.bas`.
+
 ---
 
 ## Notes de fin de session (modèle)

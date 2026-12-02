@@ -826,6 +826,32 @@ public static class CodeGenerator
                     required.Add(RuntimeLibrary.LongName);
                     emitter.CallLabel(LongRuntime.NegateLabel);
                     return;
+                case CallExpression { Function: "ABS", Arguments: [Expression absArgument] }:
+                    EmitLong(absArgument);                  // ABS d'un long (D242)
+                    required.Add(RuntimeLibrary.LongName);
+                    emitter.CallLabel(LongRuntime.AbsLabel);
+                    return;
+                case BinaryExpression { Operator: BinaryOperator.Multiply or BinaryOperator.Divide or BinaryOperator.Modulo } product
+                    when Types.IsLong(product):
+                {
+                    // * \ / MOD (D242) : gauche dans DE:HL, droite dans RB, puis la routine
+                    EmitLong(product.Left);
+                    emitter.PushDe();
+                    emitter.PushHl();
+                    EmitLong(product.Right);
+                    required.Add(RuntimeLibrary.LongName);
+                    emitter.LdMemHl(LongRuntime.RbLabel);
+                    emitter.LdMemDeAt(LongRuntime.RbLabel, 2);
+                    emitter.PopHl();
+                    emitter.PopDe();
+                    emitter.CallLabel(product.Operator switch
+                    {
+                        BinaryOperator.Multiply => LongRuntime.MultiplyLabel,
+                        BinaryOperator.Divide => LongRuntime.DivideLabel,
+                        _ => LongRuntime.ModuloLabel
+                    });
+                    return;
+                }
                 case BinaryExpression binary when Types.IsLong(binary):
                 {
                     bool add = binary.Operator == BinaryOperator.Add;
@@ -1143,6 +1169,13 @@ public static class CodeGenerator
             if (expression is CallExpression { Function: "TIME!" })
             {
                 emitter.CallAddress(RuntimeLibrary.KlTimePlease);   // TIME (F8) là où il faut un entier : les 16 bits du bas (D097)
+                return;
+            }
+            if (expression is CallExpression { Function: "SGN", Arguments: [Expression sgnArgument] } && Types.IsLong(sgnArgument))
+            {
+                EmitLong(sgnArgument);                              // SGN d'un long : -1, 0 ou 1 (D242)
+                required.Add(RuntimeLibrary.LongName);
+                emitter.CallLabel(LongRuntime.SignLabel);
                 return;
             }
             if (Types.IsLong(expression))

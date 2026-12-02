@@ -21,11 +21,17 @@ public static class LongRuntime
     public const string NegateLabel = "rt_lg_LNEG";
     public const string ToIntLabel = "rt_lg_L2I";
     public const string PrintLabel = "rt_lg_LPRINT";
+    public const string MultiplyLabel = "rt_lg_LMUL";
+    public const string DivideLabel = "rt_lg_LDIV";
+    public const string ModuloLabel = "rt_lg_LMOD";
+    public const string AbsLabel = "rt_lg_LABS";
+    public const string SignLabel = "rt_lg_LSGN";
 
     static string? Resolve(string name) => name switch
     {
         "PFIT" => RuntimeLibrary.PrintFitLabel,
         "ERROR" => RuntimeLibrary.ErrorLabel,
+        "ESOFT" => RuntimeLibrary.ErrorSoftLabel,
         _ => null
     };
 
@@ -144,8 +150,154 @@ public static class LongRuntime
                 LD A," "
                 JP &BB5A
 
+                ; ---------- LABS : DE:HL = valeur absolue de DE:HL (D242) ----------
+        LABS:   BIT 7,D
+                RET Z
+                JP LNEG
+
+                ; ---------- LSGN : HL = -1, 0 ou 1 selon le signe de DE:HL (D242) ----------
+        LSGN:   LD A,H
+                OR L
+                OR D
+                OR E
+                LD HL,0
+                RET Z
+                BIT 7,D
+                LD HL,1
+                RET Z
+                LD HL,&FFFF
+                RET
+
+                ; ---------- LMUL : DE:HL = DE:HL * RB (les 32 bits du bas, signe compris) ; RB détruit (D242) ----------
+        LMUL:   LD (MA),HL
+                LD (MA+2),DE
+                LD HL,0
+                LD D,H
+                LD E,L
+                LD B,32
+        LM1:    ADD HL,HL               ; produit x 2
+                EX DE,HL
+                ADC HL,HL
+                EX DE,HL
+                PUSH HL                 ; bit suivant du multiplicateur (du haut vers le bas)
+                LD HL,RB
+                SLA (HL)
+                INC HL
+                RL (HL)
+                INC HL
+                RL (HL)
+                INC HL
+                RL (HL)
+                POP HL
+                JR NC,LM2
+                PUSH BC
+                LD BC,(MA)
+                ADD HL,BC
+                EX DE,HL
+                LD BC,(MA+2)
+                ADC HL,BC
+                EX DE,HL
+                POP BC
+        LM2:    DJNZ LM1
+                RET
+
+                ; ---------- LDIV : DE:HL = DE:HL \ RB (vers zéro, comme \ du Locomotive), reste dans REM, son signe dans RSG ----------
+                ; diviseur 0 : « Division by zero » (le programme continue, ou ON ERROR, D080) ; quotient 0, reste = dividende
+        LDIV:   PUSH HL
+                PUSH DE
+                LD HL,(RB)
+                LD DE,(RB+2)
+                LD A,H
+                OR L
+                OR D
+                OR E
+                JR NZ,LDV0
+                POP DE
+                POP HL
+                LD (REM),HL
+                LD (REM+2),DE
+                XOR A
+                LD (RSG),A
+                LD HL,DZM
+                CALL ESOFT
+                LD HL,0
+                LD D,H
+                LD E,L
+                RET
+        LDV0:   LD A,D
+                LD (DSG),A
+                CALL LABS               ; diviseur sans signe
+                LD (RB),HL
+                LD (RB+2),DE
+                POP DE
+                POP HL
+                LD A,D
+                LD (RSG),A              ; le reste a le signe du dividende
+                LD A,(DSG)
+                XOR D
+                LD (QSG),A              ; le quotient : signes différents -> négatif
+                CALL LABS
+                LD BC,0
+                LD (REM),BC
+                LD (REM+2),BC
+                LD B,32
+        LD1:    ADD HL,HL               ; dividende x 2 : son bit du haut passe dans le reste
+                EX DE,HL
+                ADC HL,HL
+                EX DE,HL
+                PUSH HL
+                LD HL,REM
+                RL (HL)
+                INC HL
+                RL (HL)
+                INC HL
+                RL (HL)
+                INC HL
+                RL (HL)
+                PUSH DE                 ; reste - diviseur
+                LD HL,(REM)
+                LD DE,(RB)
+                OR A
+                SBC HL,DE
+                LD (TMP),HL
+                LD HL,(REM+2)
+                LD DE,(RB+2)
+                SBC HL,DE
+                JR C,LD2                ; plus petit : ce chiffre du quotient vaut 0
+                LD (REM+2),HL
+                LD HL,(TMP)
+                LD (REM),HL
+                POP DE
+                POP HL
+                INC L                   ; ce chiffre vaut 1
+                JR LD3
+        LD2:    POP DE
+                POP HL
+        LD3:    DJNZ LD1
+                LD A,(QSG)
+                RLA
+                RET NC
+                JP LNEG
+        DZM:    DEFM "Division by zero"
+                DEFB 0
+
+                ; ---------- LMOD : DE:HL = reste de DE:HL \ RB, avec le signe du dividende (-7 MOD 4 = -3) ----------
+        LMOD:   CALL LDIV
+                LD HL,(REM)
+                LD DE,(REM+2)
+                LD A,(RSG)
+                RLA
+                RET NC
+                JP LNEG
+
         RB:     DEFS 4
         BUF:    DEFS 12
+        MA:     DEFS 4
+        REM:    DEFS 4
+        TMP:    DEFS 2
+        RSG:    DEFB 0
+        QSG:    DEFB 0
+        DSG:    DEFB 0
         """;
 
     public static void Emit(Z80Emitter emitter)

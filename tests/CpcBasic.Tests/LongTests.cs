@@ -60,6 +60,35 @@ public class LongTests
         Assert.Equal(expected, Run(source));
     }
 
+    // ---------- étape 2 (D242) : * \ / MOD ABS SGN ----------
+
+    [Theory]
+    [InlineData("10 LONG A\n20 A=100000\n30 PRINT A*3", " 300000 \r\n")]
+    [InlineData("10 LONG A\n20 A=-70000\n30 PRINT A*5;A*-5", "-350000  350000 \r\n")]
+    [InlineData("10 LONG A,B\n20 A=12345:B=6789\n30 PRINT A*B", " 83810205 \r\n")]
+    [InlineData("10 LONG A\n20 A=46341\n30 PRINT A*A", "-2147479015 \r\n")]           // dépasse : repart de l'autre côté
+    [InlineData("10 LONG A\n20 A=1000000\n30 PRINT A\\7;A/3;A MOD 7", " 142857  333333  1 \r\n")]
+    [InlineData("10 LONG A\n20 A=-1000000\n30 PRINT A\\7;A MOD 7", "-142857 -1 \r\n")]
+    [InlineData("10 LONG A\n20 A=1000000\n30 PRINT A\\-7;A MOD -7", "-142857  1 \r\n")]
+    [InlineData("10 LONG A,B\n20 A=2147483647:B=65536\n30 PRINT A\\B;A MOD B", " 32767  65535 \r\n")]
+    [InlineData("10 LONG A\n20 A=-2147483648\n30 PRINT A\\2", "-1073741824 \r\n")]
+    [InlineData("10 LONG A\n20 A=7\n30 PRINT A\\2;-A\\2;A MOD 4;-A MOD 4", " 3 -3  3 -3 \r\n")]
+    [InlineData("10 LONG A\n20 A=-100000\n30 PRINT ABS(A);SGN(A);SGN(A-A);SGN(5000000+A)", " 100000 -1  0  1 \r\n")]
+    [InlineData("10 LONG A\n20 A=1\n30 FOR I=1 TO 20:A=A*3:NEXT\n40 PRINT A", " 3486784401 \r\n")]
+    public void Multiplication_division_et_fonctions(string source, string expected)
+    {
+        if (expected == " 3486784401 \r\n")
+            expected = "-808182895 \r\n";                 // 3 puissance 20 dépasse : repart de l'autre côté
+        Assert.Equal(expected, Run(source));
+    }
+
+    [Fact]
+    public void Division_par_zero_comme_les_entiers_normaux()
+    {
+        Assert.Equal("Division by zero\r\n 0 \r\n", Run("10 LONG A,B,C\n20 A=100000:B=0\n30 C=A\\B:PRINT C"));
+        Assert.Equal("Division by zero\r\n 100000 \r\n", Run("10 LONG A,B,C\n20 A=100000:B=0\n30 C=A MOD B:PRINT C"));
+    }
+
     [Fact]
     public void Un_long_qui_tient_passe_dans_un_entier_normal()
     {
