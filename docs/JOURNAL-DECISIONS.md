@@ -1917,6 +1917,17 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `LongRuntime.cs` (EmitReal : R2L, L2R ; LSTR rendue publique), `CodeGenerator.cs` (EmitRealInto, EmitLong, STR$), `RuntimeLibrary.cs`, `Z80Emitter.cs` (LD BC,étiquette). Tests : `LongTests.cs` (14 cas de plus). Exemple : `examples\long3.bas`.
 - Reste de l'étape 3 (3b) : tableaux, FOR, INPUT, DATA et READ ; puis étape 4.
 
+## D244 : entiers longs, étape 3b : tableaux, FOR, READ, INPUT ; CALL et RSX (2 déc. 2026) (suite de D243 ; question de l'utilisateur sur CALL et les RSX : « OK, c'est le bon choix » ; Validé le 2 déc. 2026 : 2494 tests réussis ; examples\long4.bas dans WinAPE : écran attendu, 9999999999 -> « ?Redo from start », -26021965 x 2 = -52043930)
+
+- **Tableaux :** `LONG T` puis `DIM T(100)` (ou sans DIM : 0 à 10) : 4 octets par case, une ou plusieurs dimensions ; lecture, écriture, @T(I). Les routines des tableaux connaissent maintenant la taille 4 (adresse d'une case, réservation de la place ; la taille d'une case est donnée à la routine pour les tableaux LONG).
+- **FOR L :** limite et pas écrits (arrondis comme un long, refusés hors limites) ou calculés (gardés dans des longs cachés), montants ou descendants (pas calculé : son signe lu à chaque tour) ; une boucle déjà finie au départ ne tourne pas ; un dépassement des limites d'un long finit la boucle (comme les entiers normaux).
+- **READ L, READ T(I) :** si DATA contient des nombres à virgule (100000 en est un), lu comme nombre à virgule puis arrondi (R2L) ; sinon lu comme un entier normal, sans ajouter les calculs à virgule.
+- **INPUT L, INPUT T(I) :** espaces, signe, chiffres, puis « , » ou la fin, comme INPUT d'un entier ; mal écrit ou hors de -2147483648 à 2147483647 : « ?Redo from start » (module LongInput). Marche aussi avec ACCEPT.
+- **CALL et RSX (choix de l'utilisateur) :** chaque valeur reste sur 2 octets (règle du firmware) : un long qui tient de -32768 à 32767 passe, sinon « Overflow in N » (comme un nombre à virgule trop grand dans le vrai BASIC) ; `@L` (et `@T(I)`) passe l'adresse des 4 octets, l'octet du bas en premier : la routine peut lire ou changer les 32 bits.
+- Défauts trouvés par les tests et corrigés : cases de 4 octets inconnues des routines des tableaux ; sauts trop longs dans LongInput ; numéro de ligne rangé pour A=@L sans le module des erreurs.
+- Fait : `Ast.cs` (case de tableau longue), `Parser.cs` (FOR long), `CodeGenerator.cs` (cases, FOR, NEXT, READ, INPUT, LongNeedsLine), `LongRuntime.cs` (LongInput : LIN), `RuntimeLibrary.cs` (taille 4), `Z80Emitter.cs`. Tests : `LongTests.cs` (35 cas de plus). Exemple : `examples\long4.bas`.
+- Reste : étape 4 (cartouche GX4000, DEBUG, liste des variables F4).
+
 ---
 
 ## Notes de fin de session (modèle)

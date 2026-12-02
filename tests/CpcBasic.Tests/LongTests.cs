@@ -123,6 +123,112 @@ public class LongTests
         Assert.DoesNotContain(RuntimeLibrary.LongRealName, CodeGenerator.Generate(analysis.Program, Origin).Modules);
     }
 
+    // ---------- étape 3b (D244) : tableaux, FOR, READ, INPUT ----------
+
+    static string RunTyped(string source, string typed)
+    {
+        AnalysisResult analysis = BasicAnalyzer.Analyze(source);
+        Assert.False(analysis.HasErrors, string.Join(" / ", analysis.Diagnostics.Select(d => d.Message)));
+        GeneratedProgram program = CodeGenerator.Generate(analysis.Program, Origin);
+        var cpu = new MiniZ80();
+        cpu.Load(program.Code, Origin);
+        cpu.Memory[0xBB18] = 0xC9;
+        foreach (char key in typed)
+            cpu.KeyQueue.Enqueue((byte)key);
+        cpu.Call(Origin);
+        return cpu.Output.ToString();
+    }
+
+    [Theory]
+    [InlineData("10 LONG T\n20 DIM T(5)\n30 T(2)=100000:T(3)=T(2)*3\n40 PRINT T(2);T(3);T(0)", " 100000  300000  0 \r\n")]
+    [InlineData("10 LONG T\n20 T(10)=-5000000\n30 I=10:PRINT T(I);T(I-1)", "-5000000  0 \r\n")]
+    [InlineData("10 LONG T\n20 DIM T(2,2)\n30 T(1,2)=2147483647:T(2,1)=-1\n40 PRINT T(1,2)+T(2,1)", " 2147483646 \r\n")]
+    [InlineData("10 LONG T\n20 DIM T(3)\n30 FOR I=0 TO 3:T(I)=I*1000000:NEXT\n40 PRINT T(3)-T(1)", " 2000000 \r\n")]
+    [InlineData("10 LONG T\n20 DIM T(1)\n30 T(1)=40000\n40 A=T(1)", "Overflow in 40\r\n")]
+    public void Tableaux_de_longs(string source, string expected)
+    {
+        Assert.Equal(expected, Run(source));
+    }
+
+    [Theory]
+    [InlineData("10 LONG L,S\n20 FOR L=99998 TO 100002\n30 S=S+L\n40 NEXT\n50 PRINT S;L", " 500000  100003 \r\n")]
+    [InlineData("10 LONG L\n20 FOR L=100000 TO 99990 STEP -5:PRINT L;:NEXT:PRINT", " 100000  99995  99990 \r\n")]
+    [InlineData("10 LONG L,A,B\n20 A=300000:B=100000\n30 FOR L=0 TO A STEP B:PRINT L;:NEXT:PRINT", " 0  100000  200000  300000 \r\n")]
+    [InlineData("10 LONG L,A,B\n20 A=200000:B=-100000\n30 FOR L=A TO 0 STEP B:PRINT L;:NEXT:PRINT", " 200000  100000  0 \r\n")]
+    [InlineData("10 LONG L\n20 FOR L=5 TO 1:PRINT L:NEXT:PRINT 9", " 9 \r\n")]
+    [InlineData("10 LONG L\n20 FOR L=2147483646 TO 2147483647:PRINT L;:NEXT:PRINT", " 2147483646  2147483647 \r\n")]
+    [InlineData("10 LONG L\n20 FOR L=-2147483647 TO -2147483648 STEP -1:PRINT L;:NEXT:PRINT", "-2147483647 -2147483648 \r\n")]
+    [InlineData("10 LONG L\n20 FOR L=1 TO 10 STEP 4:PRINT L;:NEXT:PRINT", " 1  5  9 \r\n")]
+    public void Boucles_FOR_avec_un_long(string source, string expected)
+    {
+        Assert.Equal(expected, Run(source));
+    }
+
+    [Theory]
+    [InlineData("10 LONG A,B\n20 READ A,B\n30 PRINT A+B\n40 DATA 30000,30000", " 60000 \r\n")]
+    [InlineData("10 LONG A,B,C\n20 READ A,B,C\n30 PRINT A;B;C\n40 DATA 100000,-2147483648,2.5", " 100000 -2147483648  3 \r\n")]
+    [InlineData("10 LONG T\n20 DIM T(2)\n30 FOR I=0 TO 2:READ T(I):NEXT\n40 PRINT T(0)+T(1)+T(2)\n50 DATA 1000000,2000000,3000000", " 6000000 \r\n")]
+    public void READ_dans_un_long(string source, string expected)
+    {
+        Assert.Equal(expected, Run(source));
+    }
+
+    [Theory]
+    [InlineData("2147483647", " 2147483647 ")]
+    [InlineData("-2147483648", "-2147483648 ")]
+    [InlineData("  123456  ", " 123456 ")]
+    [InlineData("+7", " 7 ")]
+    [InlineData("0", " 0 ")]
+    [InlineData("214748364", " 214748364 ")]
+    public void INPUT_d_un_long(string typed, string shown)
+    {
+        Assert.Equal("? " + typed + "\r\n" + shown + "\r\n", RunTyped("10 LONG A\n20 INPUT A\n30 PRINT A", typed + "\r"));
+    }
+
+    [Theory]
+    [InlineData("2147483648")]
+    [InlineData("-2147483649")]
+    [InlineData("99999999999")]
+    [InlineData("1.5")]
+    [InlineData("abc")]
+    [InlineData("-")]
+    public void INPUT_d_un_long_faux_donne_Redo_from_start(string typed)
+    {
+        Assert.Equal("? " + typed + "\r\n?Redo from start\r\n? 9\r\n 9 \r\n",
+                     RunTyped("10 LONG A\n20 INPUT A\n30 PRINT A", typed + "\r9\r"));
+    }
+
+    [Fact]
+    public void INPUT_de_deux_longs_et_d_une_case()
+    {
+        Assert.Equal("? 100000,200000\r\n 300000 \r\n",
+                     RunTyped("10 LONG A,B\n20 INPUT A,B\n30 PRINT A+B", "100000,200000\r"));
+        Assert.Equal("? 5000000\r\n 5000000 \r\n",
+                     RunTyped("10 LONG T\n20 DIM T(3)\n30 INPUT T(2)\n40 PRINT T(2)", "5000000\r"));
+    }
+
+    // ---------- CALL et RSX (D244, choix de l'utilisateur) : valeurs sur 2 octets ; @L donne l'adresse des 4 octets ----------
+
+    [Fact]
+    public void Arobase_donne_l_adresse_des_quatre_octets_du_bas_vers_le_haut()
+    {
+        Assert.Equal(" 120  86  52  18 \r\n",
+                     Run("10 LONG L\n20 L=305419896\n30 A=@L\n40 PRINT PEEK(A);PEEK(A+1);PEEK(A+2);PEEK(A+3)"));   // &12345678
+        Assert.Equal(" 4 \r\n", Run("10 LONG T\n20 DIM T(3)\n30 PRINT @T(2)-@T(1)"));
+    }
+
+    [Fact]
+    public void CALL_avec_un_long_qui_tient_marche()
+    {
+        Assert.Equal(" 7 \r\n", Run("10 LONG L\n20 L=5\n30 CALL &BB18,L,@L\n40 PRINT 7"));
+    }
+
+    [Fact]
+    public void CALL_avec_un_long_trop_grand_donne_Overflow()
+    {
+        Assert.Equal("Overflow in 30\r\n", Run("10 LONG L\n20 L=40000\n30 CALL &BB18,L"));
+    }
+
     [Fact]
     public void Un_long_qui_tient_passe_dans_un_entier_normal()
     {

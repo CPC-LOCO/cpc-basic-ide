@@ -94,6 +94,7 @@ public static class RuntimeLibrary
     public const string PauseName = "Pause";            // PAUSE, CLIC (D222) : voir PauseRuntime
     public const string LongName = "Long";              // entiers longs (D241) : voir LongRuntime
     public const string LongRealName = "LongReal";      // longs et nombres à virgule (D243) : voir LongRuntime
+    public const string LongInputName = "LongInput";    // INPUT d'un long (D244) : voir LongRuntime
     public const string ScrollName = "Scroll";          // SCROLL (D232) : voir ScrollRuntime
     public const string AcceptWheelName = "AcceptWheel"; // ACCEPT sur la cartouche (D225) : voir AcceptWheelRuntime
     public const string EffectsName = "Effects";        // réserve des numéros d'enveloppes des effets (D218)
@@ -989,6 +990,7 @@ public static class RuntimeLibrary
         [ScrollName] = new RuntimeModule(ScrollName, [], ScrollRuntime.Emit),
         [LongName] = new RuntimeModule(LongName, [PrintFitName, ErrorName], LongRuntime.Emit),
         [LongRealName] = new RuntimeModule(LongRealName, [LongName, ErrorName], LongRuntime.EmitReal),
+        [LongInputName] = new RuntimeModule(LongInputName, [LongName, InputName], LongRuntime.EmitInput),
         // Tableaux d'entiers (DIM, lot C, D058). Un tableau a un descripteur dans les variables :
         //   2 octets = adresse de ses cases (0 = pas encore créé), puis 2 octets par dimension = nombre de cases.
         // Les cases (2 octets chacune, à 0 au départ) sont prises dans la mémoire libre, après le programme,
@@ -5340,6 +5342,8 @@ public static class RuntimeLibrary
             e.JrZLabel("rt_arr_alloc_three");
             e.AddHlHl();                             // 4 cases, puis + 1 = 5
             e.JpCLabel(ErrMemory);
+            e.CpImm(4);                              // 4 : tableau LONG (D244)
+            e.JrZLabel("rt_arr_alloc_two");
             e.Label("rt_arr_alloc_three");
             e.AddHlBc();
             e.JpCLabel(ErrMemory);
@@ -5433,6 +5437,8 @@ public static class RuntimeLibrary
             e.CpImm(3);
             e.JrZLabel("rt_arr_e1_two_3");
             e.AddHlHl();
+            e.CpImm(4);                              // 4 : tableau LONG (D244)
+            e.JrZLabel("rt_arr_e1_two");
             e.Label("rt_arr_e1_two_3");
             e.AddHlBc();
             e.Label("rt_arr_e1_two");
@@ -5505,6 +5511,8 @@ public static class RuntimeLibrary
             e.CpImm(3);
             e.JrZLabel("rt_arr_e_two_3");
             e.AddHlHl();
+            e.CpImm(4);                              // 4 : tableau LONG (D244)
+            e.JrZLabel("rt_arr_e_two");
             e.Label("rt_arr_e_two_3");
             e.AddHlBc();
             e.Label("rt_arr_e_two");

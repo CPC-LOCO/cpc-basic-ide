@@ -235,6 +235,8 @@ public sealed class Z80Emitter
     public void LdMemHlAt(string label, int addend) { code.Add(0x22); AbsoluteWord(label, addend); }            // LD (étiquette+n),HL
     public void LdDeMemAt(string label, int addend) { code.Add(0xED); code.Add(0x5B); AbsoluteWord(label, addend); }   // LD DE,(étiquette+n)
     public void LdMemDeAt(string label, int addend) { code.Add(0xED); code.Add(0x53); AbsoluteWord(label, addend); }   // LD (étiquette+n),DE
+    public void LdAMemAt(string label, int addend) { code.Add(0x3A); AbsoluteWord(label, addend); }             // LD A,(étiquette+n)
+    public void StoreHlB() => code.Add(0x70);                                                    // LD (HL),B
     public void LdBcMemAt(string label, int addend) { code.Add(0xED); code.Add(0x4B); AbsoluteWord(label, addend); }   // LD BC,(étiquette+n)
     public void AdcHlBc() { code.Add(0xED); code.Add(0x4A); }      // ADC HL,BC
 

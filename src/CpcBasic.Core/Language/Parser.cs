@@ -3125,6 +3125,34 @@ public static class Parser
             return realOk ? pos : SkipToStatementEnd(tokens, pos);
         }
 
+        if (VariableNames.IsLong(name.Text))
+        {
+            // FOR L = départ TO limite [STEP pas] (D244) : limite et pas écrits arrondis comme un long, ou calculés
+            Expression longStart = new NumberExpression(0);
+            double longLimit = 0, longStep = 1;
+            Expression? longLimitValue = null, longStepValue = null;
+            Token forAt = tokens[pos];
+            bool longOk = ParseRealForHeader(tokens, ref pos, diagnostics, ref longStart, ref longLimit, ref longStep,
+                                             ref longLimitValue, ref longStepValue);
+            longLimit = Math.Round(longLimit, MidpointRounding.AwayFromZero);
+            longStep = Math.Round(longStep, MidpointRounding.AwayFromZero);
+            if (longOk && (longLimit < int.MinValue || longLimit > int.MaxValue || longStep < int.MinValue || longStep > int.MaxValue))
+            {
+                diagnostics.Add(new Diagnostic(DiagnosticCode.NumberOutOfRange, forAt.Line,
+                    (longLimit < int.MinValue || longLimit > int.MaxValue ? longLimit : longStep)
+                        .ToString(System.Globalization.CultureInfo.InvariantCulture), "LONG"));
+                longOk = false;
+            }
+            else if (longOk && longStep == 0 && longStepValue is null)
+            {
+                diagnostics.Add(new Diagnostic(DiagnosticCode.StepIsZero, forAt.Line));
+                longOk = false;
+            }
+            statements.Add(new ForStatement(line, name.Text, longStart, 0, Math.Sign(longStep), longLimit, longStep,
+                                            longLimitValue, longStepValue));
+            return longOk ? pos : SkipToStatementEnd(tokens, pos);
+        }
+
         Expression start = new NumberExpression(0);
         int limit = 0;
         int step = 1;

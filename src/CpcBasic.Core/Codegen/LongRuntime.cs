@@ -29,6 +29,7 @@ public static class LongRuntime
     public const string StrLabel = "rt_lg_LSTR";                // DE:HL -> HL = BUF, A = longueur (D243 : STR$)
     public const string RealToLongLabel = "rt_lr_R2L";          // HL = nombre à virgule (case modifiée) -> DE:HL (D243)
     public const string LongToRealLabel = "rt_lr_L2R";          // DE:HL, BC = case de 5 octets -> nombre à virgule (D243)
+    public const string InputLabel = "rt_li_LIN";               // INPUT : nombre tapé suivant -> DE:HL ; retenue : faux (D244)
 
     static string? Resolve(string name) => name switch
     {
@@ -399,6 +400,142 @@ public static class LongRuntime
                 AND &80
                 JP FB2R
         """;
+
+    static string? ResolveInput(string name) => name switch
+    {
+        "INPP" => "rt_inp_ptr",
+        "LNEG" => NegateLabel,
+        _ => null
+    };
+
+    /// <summary>
+    /// D244 : INPUT d'un long. Comme pour un entier normal (rt_input_num) : espaces, signe, au moins un chiffre, espaces,
+    /// puis « , » ou la fin ; un nombre hors de -2147483648 à 2147483647, ou mal écrit : retenue (« ?Redo from start »).
+    /// </summary>
+    const string InputSource = """
+        LIN:    LD HL,(INPP)
+        LI1:    LD A,(HL)
+                CP " "
+                JR NZ,LI2
+                INC HL
+                JR LI1
+        LI2:    LD C,0                  ; signe
+                CP "-"
+                JR NZ,LI3
+                INC C
+                INC HL
+                JR LI4
+        LI3:    CP "+"
+                JR NZ,LI4
+                INC HL
+        LI4:    LD A,C
+                LD (SGN),A
+                LD A,(HL)
+                SUB "0"
+                CP 10
+                JP NC,LIE               ; il faut au moins un chiffre
+                LD (PTR),HL
+                LD HL,0
+                LD (ACC),HL
+                LD (ACC+2),HL
+        LI5:    LD HL,(PTR)
+                LD A,(HL)
+                SUB "0"
+                CP 10
+                JR NC,LI6
+                INC HL
+                LD (PTR),HL
+                LD C,A                  ; C = chiffre
+                LD HL,(ACC)
+                LD DE,(ACC+2)
+                LD A,D                  ; plus de 214748364 : x 10 dépasserait
+                CP &0C
+                JR C,LI7
+                JP NZ,LIE
+                LD A,E
+                CP &CC
+                JR C,LI7
+                JP NZ,LIE
+                LD A,H
+                CP &CC
+                JR C,LI7
+                JP NZ,LIE
+                LD A,L
+                CP &CD
+                JP NC,LIE
+        LI7:    LD (T),HL               ; x 10 = (x 4 + x 1) x 2
+                LD (T+2),DE
+                ADD HL,HL
+                EX DE,HL
+                ADC HL,HL
+                EX DE,HL
+                ADD HL,HL
+                EX DE,HL
+                ADC HL,HL
+                EX DE,HL
+                PUSH BC                 ; C = chiffre
+                LD BC,(T)
+                ADD HL,BC
+                EX DE,HL
+                LD BC,(T+2)
+                ADC HL,BC
+                EX DE,HL
+                POP BC
+                ADD HL,HL
+                EX DE,HL
+                ADC HL,HL
+                EX DE,HL
+                LD B,0                  ; + chiffre
+                ADD HL,BC
+                JR NC,LI8
+                INC DE
+        LI8:    LD (ACC),HL
+                LD (ACC+2),DE
+                JR LI5
+        LI6:    LD A,(HL)               ; après les chiffres : espaces, puis « , » ou la fin
+                CP " "
+                JR NZ,LI9
+                INC HL
+                JR LI6
+        LI9:    OR A
+                JR Z,LIA
+                CP ","
+                JP NZ,LIE
+                INC HL
+        LIA:    LD (INPP),HL
+                LD HL,(ACC)
+                LD DE,(ACC+2)
+                LD A,(SGN)
+                OR A
+                JR NZ,LIN1
+                BIT 7,D                 ; positif : 2147483648 ou plus, trop grand
+                JP NZ,LIE
+                RET                     ; retenue à 0 (OR A)
+        LIN1:   BIT 7,D                 ; négatif : jusqu'à 2147483648
+                JR Z,LIN2
+                LD A,D
+                AND &7F
+                OR E
+                OR H
+                OR L
+                JP NZ,LIE
+        LIN2:   CALL LNEG
+                OR A
+                RET
+        LIE:    SCF
+                RET
+        ACC:    DEFS 4
+        T:      DEFS 4
+        PTR:    DEFS 2
+        SGN:    DEFB 0
+        """;
+
+    public static void EmitInput(Z80Emitter emitter)
+    {
+        IReadOnlyList<AsmError> errors = Z80Assembler.Assemble(InputSource, emitter, "rt_li_", ResolveInput);
+        if (errors.Count > 0)
+            throw new InvalidOperationException("Module LONG (INPUT) : " + string.Join(" / ", errors.Select(e => e.ToString())));
+    }
 
     public static void EmitReal(Z80Emitter emitter)
     {

@@ -424,6 +424,7 @@ public static class Types
     public static bool IsLong(Expression expression) => expression switch
     {
         VariableExpression variable => VariableNames.IsLong(variable.Name),
+        ArrayElementExpression element => VariableNames.IsLong(element.Name),                                 // D244 : T(I)
         BinaryExpression binary => binary.Operator is BinaryOperator.Add or BinaryOperator.Subtract
                                        or BinaryOperator.Multiply or BinaryOperator.Divide or BinaryOperator.Modulo   // D242
                                    && (IsLong(binary.Left) || IsLong(binary.Right))

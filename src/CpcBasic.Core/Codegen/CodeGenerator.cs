@@ -164,7 +164,8 @@ public static class CodeGenerator
         // indique d'abord la taille de ses cases (2 ou 3) ; sinon rien n'est ajouté.
         // Tableaux de nombres à virgule (D070) : cases de 5 octets.
         // Tableaux d'octets (D221) : cases d'un octet.
-        bool hasStringArrays = arrays.Keys.Any(name => VariableNames.IsString(name) || VariableNames.IsReal(name)) || byteArrays.Count > 0;
+        bool hasStringArrays = arrays.Keys.Any(name => VariableNames.IsString(name) || VariableNames.IsReal(name)
+                                                       || VariableNames.IsLong(name)) || byteArrays.Count > 0;   // D244 : 4 octets
         void EmitElementSize(string name)
         {
             if (!hasStringArrays)
@@ -202,6 +203,8 @@ public static class CodeGenerator
         var literals = new List<string>();
         bool usesStrings = program.Statements.Any(StatementUsesStrings);
         bool usesReals = program.Statements.Any(StatementUsesReals);   // nombres à virgule (D068)
+        // D244 : READ dans un long passe par les nombres à virgule seulement si DATA en contient
+        bool dataHasReals = program.Statements.OfType<DataStatement>().Any(d => d.Items.Any(item => item.IsReal));
         // Mémoire libre (D058, D062) : tableaux, textes, ou HIMEM et FRE qui la lisent (D094)
         // MASK ou GRAPHICS PEN stylo, mode : SCR WRITE est détourné pendant DRAW (D110)
         bool usesMask = program.Statements.Any(st => st is ScreenStatement { Command: "MASK" or "MASK FIRST" }
@@ -789,6 +792,17 @@ public static class CodeGenerator
             }
         }
 
+        // D241 : une instruction qui lit un long peut donner « Overflow » : son numéro de ligne est rangé (et le module des
+        // erreurs est ajouté : @L seul n'en a pas besoin, mais la ligne est alors rangée quand même)
+        bool LongNeedsLine(Statement statement)
+        {
+            if (!AstWalker.All(statement).Any(x => x is VariableExpression lv && VariableNames.IsLong(lv.Name)
+                                                   || x is ArrayElementExpression la && VariableNames.IsLong(la.Name)))
+                return false;
+            required.Add(RuntimeLibrary.ErrorName);
+            return true;
+        }
+
         // ---------- Entiers longs (D241) : une valeur longue se calcule dans DE:HL (DE = les 16 bits du haut) ----------
 
         void EmitLoadLong(string label)
@@ -801,6 +815,48 @@ public static class CodeGenerator
         {
             emitter.LdMemHl(label);
             emitter.LdMemDeAt(label, 2);
+        }
+
+        // D244 : DE:HL = les 4 octets rangés à l'adresse HL
+        void EmitLoadLongAtHl()
+        {
+            emitter.LoadCFromHl();
+            emitter.IncHl();
+            emitter.LoadBFromHl();
+            emitter.IncHl();
+            emitter.LoadEFromHl();
+            emitter.IncHl();
+            emitter.LoadDFromHl();
+            emitter.LdHB();
+            emitter.LdLC();
+        }
+
+        // D244 : la valeur longue mise de côté (PUSH DE puis PUSH HL) est rangée à l'adresse HL
+        void EmitStoreLongFromStackAtHl()
+        {
+            emitter.PopBc();
+            emitter.StoreHlC();
+            emitter.IncHl();
+            emitter.StoreHlB();
+            emitter.IncHl();
+            emitter.PopBc();
+            emitter.StoreHlC();
+            emitter.IncHl();
+            emitter.StoreHlB();
+        }
+
+        // D244 : DE:HL (une valeur lue) rangée dans une variable longue ou une case de tableau LONG
+        void EmitStoreLongTarget(string name, IReadOnlyList<Expression>? indexes)
+        {
+            if (indexes is null)
+            {
+                EmitStoreLong(Slot(name).Label);
+                return;
+            }
+            emitter.PushDe();
+            emitter.PushHl();
+            EmitElementAddress(name, indexes);
+            EmitStoreLongFromStackAtHl();
         }
 
         // HL (entier normal) -> DE:HL avec son signe
@@ -841,6 +897,10 @@ public static class CodeGenerator
                     return;
                 case VariableExpression variable when VariableNames.IsLong(variable.Name):
                     EmitLoadLong(Slot(variable.Name).Label);
+                    return;
+                case ArrayElementExpression element when VariableNames.IsLong(element.Name):
+                    EmitElementAddress(element.Name, element.Indexes);      // T(I) d'un tableau LONG (D244)
+                    EmitLoadLongAtHl();
                     return;
                 case BinaryExpression { Operator: BinaryOperator.Subtract, Left: NumberExpression { Value: 0 } } negate
                     when Types.IsLong(negate.Right):
@@ -1648,9 +1708,85 @@ public static class CodeGenerator
         // Les comparaisons sont signées : on retourne le bit de poids fort des deux valeurs, ce qui
         // permet une comparaison non signée (retenue). Un débordement de l'entier (limite 32767)
         // termine la boucle au lieu de la faire recommencer.
+        // D244 : DE:HL = la variable d'un FOR long ; saute à la sortie si elle a dépassé la limite dans le sens du pas
+        void EmitLongForTest(LoopInfo loop)
+        {
+            required.Add(RuntimeLibrary.LongName);
+            emitter.PushHl();
+            if (loop.LimitSlot is not null)
+            {
+                emitter.LdHlMem(loop.LimitSlot);
+                emitter.LdMemHl(LongRuntime.RbLabel);
+                emitter.LdHlMemAt(loop.LimitSlot, 2);
+            }
+            else
+            {
+                long limit = (long)loop.RealLimit;
+                emitter.LdHlImm((int)(limit & 0xFFFF));
+                emitter.LdMemHl(LongRuntime.RbLabel);
+                emitter.LdHlImm((int)((limit >> 16) & 0xFFFF));
+            }
+            emitter.LdMemHlAt(LongRuntime.RbLabel, 2);
+            emitter.PopHl();
+            emitter.CallLabel(LongRuntime.CompareLabel);    // A = 1 : plus grande que la limite ; &FF : plus petite
+            if (loop.StepSlot is null)
+            {
+                if (loop.RealStep > 0)
+                    emitter.CpImm(1);
+                else
+                    emitter.IncA();
+                emitter.JpZLabel(loop.ExitLabel);
+                return;
+            }
+            string down = $"lf_{labelCount++}";
+            string done = $"lf_{labelCount++}";
+            emitter.LdBA();
+            emitter.LdAMemAt(loop.StepSlot, 3);             // signe du pas calculé
+            emitter.Rla();
+            emitter.LdAB();
+            emitter.JrCLabel(down);
+            emitter.CpImm(1);
+            emitter.JpZLabel(loop.ExitLabel);
+            emitter.JrLabel(done);
+            emitter.Label(down);
+            emitter.IncA();
+            emitter.JpZLabel(loop.ExitLabel);
+            emitter.Label(done);
+        }
+
         void EmitNext(LoopInfo loop)
         {
             VariableSlot slot = Slot(loop.Variable);
+
+            if (slot.Type == VarType.Long)
+            {
+                // FOR L (D244) : L = L + pas ; un dépassement des limites d'un long finit la boucle
+                emitter.Label(loop.NextLabel);
+                EmitLoadLong(slot.Label);
+                if (loop.StepSlot is not null)
+                {
+                    emitter.LdBcMemAt(loop.StepSlot, 0);
+                    emitter.AddHlBc();
+                    emitter.ExDeHl();
+                    emitter.LdBcMemAt(loop.StepSlot, 2);
+                }
+                else
+                {
+                    long step = (long)loop.RealStep;
+                    emitter.LdBcImm((int)(step & 0xFFFF));
+                    emitter.AddHlBc();
+                    emitter.ExDeHl();
+                    emitter.LdBcImm((int)((step >> 16) & 0xFFFF));
+                }
+                emitter.AdcHlBc();
+                emitter.ExDeHl();
+                EmitStoreLong(slot.Label);                  // (LD ne modifie pas les indicateurs)
+                emitter.JpPeLabel(loop.ExitLabel);
+                EmitLongForTest(loop);
+                emitter.JpLabel(loop.BodyLabel);
+                emitter.Label(loop.ExitLabel);
+                return;
+            }
 
             if (slot.Type == VarType.Real)
             {
@@ -2965,7 +3101,7 @@ public static class CodeGenerator
                 || (usesHeap && statement is ScreenStatement { Command: "MEMORY" })
                 || statement is ScreenStatement { Command: "MEMORY", Arguments: [not NumberExpression] }   // D125
                 || statement is ScreenStatement { Command: "POKE" or "OUT", Arguments: [_, not NumberExpression] }   // D128
-                || AstWalker.All(statement).Any(x => x is VariableExpression lv && VariableNames.IsLong(lv.Name))   // D241 : Overflow
+                || LongNeedsLine(statement)                 // D241 : Overflow
                 || statement is ScreenStatement { Command: "MODE" or "PEN" or "PAPER" or "LOCATE" or "INK" or "BORDER" } screenCheck
                    && screenCheck.Arguments.Take(screenCheck.Command == "PEN" ? 1 : 3).Any(x => x is not NumberExpression)   // D236
                 || statement is ScreenStatement { Command: "CIRCLE", Arguments: [_, _, not NumberExpression, ..] }   // D130
@@ -3272,6 +3408,16 @@ public static class CodeGenerator
                             emitter.JpCLabel(redo);
                             continue;
                         }
+                        if (VariableNames.IsLong(input.Variables[i]))
+                        {
+                            // INPUT L ou INPUT T(I) d'un tableau LONG (D244) : chiffres avec un signe ; faux ou trop
+                            // grand : « ?Redo from start »
+                            required.Add(RuntimeLibrary.LongInputName);
+                            emitter.CallLabel(LongRuntime.InputLabel);
+                            emitter.JpCLabel(redo);
+                            EmitStoreLongTarget(input.Variables[i], input.Indexes?[i]);
+                            continue;
+                        }
                         if (VariableNames.IsReal(input.Variables[i]))
                         {
                             // INPUT A! (D068) : le nombre tapé, écrit comme dans un programme (1.5, -2E3...)
@@ -3511,6 +3657,14 @@ public static class CodeGenerator
                     EmitStore(Slot(assign.Variable));
                     break;
 
+                case ArrayAssignStatement arrayAssign when VariableNames.IsLong(arrayAssign.Name):
+                    EmitLong(arrayAssign.Value);                    // T(I) = valeur, tableau LONG (D244)
+                    emitter.PushDe();
+                    emitter.PushHl();
+                    EmitElementAddress(arrayAssign.Name, arrayAssign.Indexes);
+                    EmitStoreLongFromStackAtHl();
+                    break;
+
                 case ArrayAssignStatement arrayAssign when VariableNames.IsReal(arrayAssign.Name):
                     EmitRealInto(arrayAssign.Value, 0);             // T!(I) = valeur (D070)
                     realFree = 1;
@@ -3574,6 +3728,27 @@ public static class CodeGenerator
                                 emitter.LdDeLabel(Slot(((VariableExpression)target).Name).Label);
                             }
                             emitter.CallLabel(RuntimeLibrary.StrAssignLabel);
+                            continue;
+                        }
+                        if (Types.IsLong(target))
+                        {
+                            // READ L ou READ T(I) d'un tableau LONG (D244) : avec des nombres à virgule dans DATA (100000
+                            // en est un), lu comme nombre à virgule puis arrondi ; sinon, lu comme un entier normal
+                            if (dataHasReals)
+                            {
+                                emitter.LdDeLabel(RealTemp(realFree));
+                                emitter.CallLabel(RealRuntime.ReadRealLabel);
+                                required.Add(RuntimeLibrary.LongRealName);
+                                emitter.LdHlLabel(RealTemp(realFree));
+                                emitter.CallLabel(LongRuntime.RealToLongLabel);
+                            }
+                            else
+                            {
+                                emitter.CallLabel(RuntimeLibrary.ReadLabel);
+                                EmitExtendToLong();
+                            }
+                            EmitStoreLongTarget(target is ArrayElementExpression longCell ? longCell.Name : ((VariableExpression)target).Name,
+                                                (target as ArrayElementExpression)?.Indexes);
                             continue;
                         }
                         if (Types.IsReal(target))
@@ -3641,6 +3816,36 @@ public static class CodeGenerator
                     foreach (string declaredName in declare.Names)
                         declared[declaredName] = VarType.Byte;   // aucun code : seul le type est retenu
                     break;
+
+                case ForStatement forStatement when VariableNames.IsLong(forStatement.Variable):
+                {
+                    // FOR L (D244) : départ rangé, limite et pas écrits (RealLimit, RealStep) ou gardés dans des longs cachés
+                    EmitLong(forStatement.Start);
+                    EmitStoreLong(Slot(forStatement.Variable).Label);
+                    int id = loopCount++;
+                    string? limitSlot = null, stepSlot = null;
+                    if (forStatement.LimitValue is not null)
+                    {
+                        limitSlot = Slot($"@L{id}&").Label;
+                        EmitLong(forStatement.LimitValue);
+                        EmitStoreLong(limitSlot);
+                    }
+                    if (forStatement.StepValue is not null)
+                    {
+                        stepSlot = Slot($"@S{id}&").Label;
+                        EmitLong(forStatement.StepValue);
+                        EmitStoreLong(stepSlot);
+                    }
+                    var loop = new LoopInfo(LoopKind.For, forStatement.Variable, forStatement.Step, 0,
+                                            $"loop_{id}_body", $"loop_{id}_next", $"loop_{id}_exit",
+                                            RealLimit: forStatement.RealLimit, RealStep: forStatement.RealStep,
+                                            LimitSlot: limitSlot, StepSlot: stepSlot);
+                    EmitLoadLong(Slot(forStatement.Variable).Label);
+                    EmitLongForTest(loop);                          // déjà finie : elle ne tourne pas du tout
+                    emitter.Label(loop.BodyLabel);
+                    loops.Push(loop);
+                    break;
+                }
 
                 case ForStatement forStatement when VariableNames.IsReal(forStatement.Variable):
                 {
@@ -4660,7 +4865,8 @@ public static class CodeGenerator
     static bool OnNeedsCheck(OnStatement on) => on.Selector is not NumberExpression { Value: >= 0 and <= 255 };
 
     // Taille d'une case de tableau : 2 (entier), 3 (fiche de texte, D065), 5 (nombre à virgule, D070)
-    static int ElementBytes(string name) => VariableNames.IsString(name) ? 3 : VariableNames.IsReal(name) ? 5 : 2;
+    static int ElementBytes(string name) => VariableNames.IsString(name) ? 3 : VariableNames.IsReal(name) ? 5
+        : VariableNames.IsLong(name) ? 4 : 2;                                  // D244 : case d'un tableau LONG
 
     static bool StatementUsesReals(Statement statement)
     {
