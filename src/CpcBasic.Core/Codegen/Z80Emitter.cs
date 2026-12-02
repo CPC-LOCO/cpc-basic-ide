@@ -169,7 +169,8 @@ public sealed class Z80Emitter
     public void AddAL() => code.Add(0x85);                                                              // ADD A,L
     public void AdcAImm(int value) { code.Add(0xCE); code.Add((byte)value); }                           // ADC A,n
     // Tableaux (D058)
-    public void LdDeLabel(string label) { code.Add(0x11); AddAbsolute(label); }                 // LD DE,étiquette
+    public void LdDeLabel(string label) { code.Add(0x11); AddAbsolute(label); }
+    public void LdBcLabel(string label) { code.Add(0x01); AddAbsolute(label); }                 // LD BC,étiquette (D243)                 // LD DE,étiquette
     public void LdBcImm(int value) { code.Add(0x01); AddWord(value); }                           // LD BC,nombre
     public void LdEImm(int value) { code.Add(0x1E); code.Add((byte)value); }                     // LD E,n
     public void CallZLabel(string label) { code.Add(0xCC); AddAbsolute(label); }                 // CALL Z,étiquette

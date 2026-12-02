@@ -1907,6 +1907,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Avec le réglage F8 (« / » à virgule, D066), L / 2 devient un calcul à virgule : il viendra avec le mélange longs / nombres à virgule (étape 3).
 - Fait : `Ast.cs` (Types.IsLong : * / \ MOD, ABS), `CodeGenerator.cs` (EmitLong, SGN), `LongRuntime.cs` (LMUL, LDIV, LMOD, LABS, LSGN). Tests : `LongTests.cs` (13 cas de plus). Exemple : `examples\long2.bas`.
 
+## D243 : entiers longs, étape 3a : nombres à virgule et STR$ (2 déc. 2026) (suite de D242 ; l'étape 3 est coupée en 3a et 3b ; Validé le 2 déc. 2026 : 2462 tests réussis ; examples\long3.bas dans WinAPE, vraie ROM : écran attendu)
+
+- **Long dans un calcul à virgule** (A*1.5, A+0.5, comparaison avec X!, X! = A) : converti exactement par BINARY TO REAL de la ROM (valeur sans signe sur 4 octets, signe dans A ; routine L2R).
+- **Nombre à virgule rangé dans un long** (A = X!*1000001, A = X!) : arrondi comme le Locomotive (,5 s'éloigne de zéro : 2,5 -> 3, -2,5 -> -3) ; « Overflow » hors de -2147483648 à 2147483647 (routine R2L : signe mis de côté, + 0,5, REAL FIX de la ROM, puis le signe). À partir de 2^31, un nombre à virgule du CPC est déjà entier (32 chiffres binaires) : on n'ajoute pas 0,5 (sinon 2147483648,5 devenait 2147483649 ; trouvé par un test sur -2147483648).
+- Avec le réglage F8 (« / » à virgule), L / 2 rangé dans un long est donc arrondi, comme 7/2 rangé dans A% dans le vrai BASIC.
+- **STR$** d'un long : « -100000 », « 100000 » avec un espace devant, comme STR$ d'un entier.
+- **Place :** ces conversions forment un module à part (LongReal), ajouté seulement si le programme mélange longs et nombres à virgule.
+- Fait : `LongRuntime.cs` (EmitReal : R2L, L2R ; LSTR rendue publique), `CodeGenerator.cs` (EmitRealInto, EmitLong, STR$), `RuntimeLibrary.cs`, `Z80Emitter.cs` (LD BC,étiquette). Tests : `LongTests.cs` (14 cas de plus). Exemple : `examples\long3.bas`.
+- Reste de l'étape 3 (3b) : tableaux, FOR, INPUT, DATA et READ ; puis étape 4.
+
 ---
 
 ## Notes de fin de session (modèle)

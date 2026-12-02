@@ -26,6 +26,9 @@ public static class LongRuntime
     public const string ModuloLabel = "rt_lg_LMOD";
     public const string AbsLabel = "rt_lg_LABS";
     public const string SignLabel = "rt_lg_LSGN";
+    public const string StrLabel = "rt_lg_LSTR";                // DE:HL -> HL = BUF, A = longueur (D243 : STR$)
+    public const string RealToLongLabel = "rt_lr_R2L";          // HL = nombre à virgule (case modifiée) -> DE:HL (D243)
+    public const string LongToRealLabel = "rt_lr_L2R";          // DE:HL, BC = case de 5 octets -> nombre à virgule (D243)
 
     static string? Resolve(string name) => name switch
     {
@@ -299,6 +302,110 @@ public static class LongRuntime
         QSG:    DEFB 0
         DSG:    DEFB 0
         """;
+
+    static string? ResolveReal(string name) => name switch
+    {
+        "FADD" => FirmwareMaths.Add.Label,
+        "FFIX" => FirmwareMaths.Fix.Label,
+        "FB2R" => FirmwareMaths.BinaryToReal.Label,
+        "LABS" => AbsLabel,
+        "LNEG" => NegateLabel,
+        "OVFM" => "rt_lg_OVFM",
+        "ERROR" => RuntimeLibrary.ErrorLabel,
+        _ => null
+    };
+
+    /// <summary>
+    /// D243 : passage entre longs et nombres à virgule (module à part : il n'est ajouté que si le programme mélange les deux,
+    /// et les calculs à virgule de la ROM sont alors présents).
+    /// R2L : arrondi comme le Locomotive (,5 s'éloigne de zéro), « Overflow » hors de -2147483648 à 2147483647.
+    /// L2R : par BINARY TO REAL de la ROM (valeur sans signe sur 4 octets, signe dans A).
+    /// </summary>
+    const string RealSource = """
+                ; ---------- R2L : HL = nombre à virgule (sa case est modifiée) -> DE:HL ----------
+        R2L:    PUSH HL
+                INC HL
+                INC HL
+                INC HL
+                LD A,(HL)
+                LD C,A                  ; C : le signe (bit 7)
+                AND &7F
+                LD (HL),A               ; le nombre rendu positif
+                INC HL
+                LD A,(HL)               ; exposant : 161 ou plus, c'est 2^32 ou plus ; 160 : déjà entier (2^31 à 2^32)
+                POP HL
+                PUSH BC
+                CP 161
+                JR NC,R2LP
+                CP 160
+                JR Z,R2L1               ; + 0,5 ne tiendrait pas dans les 32 chiffres : rien à arrondir
+                PUSH HL
+                LD DE,HALF              ; + 0,5 puis on coupe : arrondi
+                CALL FADD
+                POP HL
+        R2L1:   PUSH HL
+                CALL FFIX               ; 4 octets sans signe, en place
+                POP HL
+                LD C,(HL)
+                INC HL
+                LD A,(HL)
+                INC HL
+                LD E,(HL)
+                INC HL
+                LD D,(HL)
+                LD H,A
+                LD L,C
+                POP BC
+                BIT 7,D
+                JR Z,R2L2
+                BIT 7,C                 ; 2^31 ou plus : seulement -2147483648
+                JR Z,R2LO
+                LD A,D
+                AND &7F
+                OR E
+                OR H
+                OR L
+                JR NZ,R2LO
+                RET
+        R2L2:   BIT 7,C
+                RET Z
+                JP LNEG
+        R2LP:   POP BC
+        R2LO:   LD HL,OVFM
+                JP ERROR
+        HALF:   DEFB 0,0,0,0,&80        ; 0,5
+
+                ; ---------- L2R : DE:HL -> nombre à virgule dans la case BC ----------
+        L2R:    LD A,D
+                PUSH AF                 ; le signe
+                CALL LABS
+                LD A,L
+                LD (BC),A
+                INC BC
+                LD A,H
+                LD (BC),A
+                INC BC
+                LD A,E
+                LD (BC),A
+                INC BC
+                LD A,D
+                LD (BC),A
+                DEC BC
+                DEC BC
+                DEC BC
+                LD H,B
+                LD L,C
+                POP AF
+                AND &80
+                JP FB2R
+        """;
+
+    public static void EmitReal(Z80Emitter emitter)
+    {
+        IReadOnlyList<AsmError> errors = Z80Assembler.Assemble(RealSource, emitter, "rt_lr_", ResolveReal);
+        if (errors.Count > 0)
+            throw new InvalidOperationException("Module LONG (virgule) : " + string.Join(" / ", errors.Select(e => e.ToString())));
+    }
 
     public static void Emit(Z80Emitter emitter)
     {

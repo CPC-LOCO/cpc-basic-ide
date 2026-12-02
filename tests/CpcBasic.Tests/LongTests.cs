@@ -89,6 +89,40 @@ public class LongTests
         Assert.Equal("Division by zero\r\n 100000 \r\n", Run("10 LONG A,B,C\n20 A=100000:B=0\n30 C=A MOD B:PRINT C"));
     }
 
+    // ---------- étape 3a (D243) : nombres à virgule, STR$ ----------
+
+    [Theory]
+    [InlineData("10 LONG A\n20 A=100000\n30 B!=A*1.5\n40 PRINT B!", " 150000 \r\n")]
+    [InlineData("10 LONG A\n20 A=-123456\n30 PRINT A+0.5", "-123455.5 \r\n")]
+    [InlineData("10 LONG A\n20 X!=2.5\n30 A=X!*1000001\n40 PRINT A", " 2500003 \r\n")]          // 2500002,5 arrondi
+    [InlineData("10 LONG A\n20 X!=-2.5\n30 A=X!\n40 PRINT A", "-3 \r\n")]
+    [InlineData("10 LONG A\n20 X!=0.4\n30 A=X!\n40 PRINT A", " 0 \r\n")]
+    [InlineData("10 LONG A\n20 X!=-2147483648\n30 A=X!\n40 PRINT A", "-2147483648 \r\n")]
+    [InlineData("10 LONG A\n20 X!=2147483647\n30 A=X!\n40 PRINT A", " 2147483647 \r\n")]
+    [InlineData("10 LONG A\n20 A=100001\n30 X!=100000.5\n40 PRINT A>X!;A<X!", "-1  0 \r\n")]
+    [InlineData("10 LONG A\n20 A=-100000\n30 PRINT STR$(A);LEN(STR$(A))", "-100000 7 \r\n")]
+    [InlineData("10 LONG A\n20 A=100000\n30 PRINT STR$(A);LEN(STR$(A))", " 100000 7 \r\n")]
+    public void Nombres_a_virgule_et_STR(string source, string expected)
+    {
+        Assert.Equal(expected, Run(source));
+    }
+
+    [Theory]
+    [InlineData("10 LONG A\n20 X!=2147483648\n30 A=X!")]
+    [InlineData("10 LONG A\n20 X!=-2147483649\n30 A=X!")]
+    [InlineData("10 LONG A\n20 X!=1E+20\n30 A=X!")]
+    public void Un_nombre_a_virgule_trop_grand_pour_un_long_donne_Overflow(string source)
+    {
+        Assert.Equal("Overflow in 30\r\n", Run(source));
+    }
+
+    [Fact]
+    public void Un_nombre_ecrit_trop_grand_pour_un_long_n_ajoute_pas_LongReal_sans_virgule()
+    {
+        AnalysisResult analysis = BasicAnalyzer.Analyze("10 LONG A\n20 A=100000\n30 PRINT A*2");
+        Assert.DoesNotContain(RuntimeLibrary.LongRealName, CodeGenerator.Generate(analysis.Program, Origin).Modules);
+    }
+
     [Fact]
     public void Un_long_qui_tient_passe_dans_un_entier_normal()
     {

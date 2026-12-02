@@ -288,6 +288,16 @@ public static class CodeGenerator
                             emitter.CallLabel("rt_inkey");           // D064
                             break;
 
+                        case "STR$" when Types.IsLong(a[0]):
+                            EmitLong(a[0]);                         // STR$ d'un long (D243) : « -100000 », « 100000 » avec un espace
+                            required.Add(RuntimeLibrary.LongName);
+                            required.Add(RuntimeLibrary.StrFunctionsName);
+                            emitter.CallLabel(LongRuntime.StrLabel);
+                            emitter.LdCA();
+                            emitter.ExDeHl();
+                            emitter.CallLabel("rt_sf_mem");
+                            break;
+
                         case "STR$" when Types.IsReal(a[0]):
                             required.Add(RuntimeLibrary.RealStrName);   // STR$(1/3) = " 0.333333333" (D070)
                             EmitRealInto(a[0], realFree);
@@ -544,6 +554,18 @@ public static class CodeGenerator
                 case CallExpression call when Types.IsReal(call):
                     EmitRealFunction(call, k);                      // SIN, SQR, INT... (lot F2, D069)
                     break;
+
+                case Expression longValue when Types.IsLong(longValue):
+                {
+                    int longSaved = realFree;                       // calcul long, puis converti (D243)
+                    realFree = k + 1;
+                    EmitLong(longValue);
+                    realFree = longSaved;
+                    required.Add(RuntimeLibrary.LongRealName);
+                    emitter.LdBcLabel(temp);
+                    emitter.CallLabel(LongRuntime.LongToRealLabel);
+                    break;
+                }
 
                 default:
                 {
@@ -903,8 +925,14 @@ public static class CodeGenerator
                     emitter.ExDeHl();
                     return;
                 }
+                case Expression realValue when Types.IsReal(realValue):
+                    EmitRealInto(realValue, realFree);      // nombre à virgule : arrondi, « Overflow » s'il ne tient pas (D243)
+                    required.Add(RuntimeLibrary.LongRealName);
+                    emitter.LdHlLabel(RealTemp(realFree));
+                    emitter.CallLabel(LongRuntime.RealToLongLabel);
+                    return;
                 default:
-                    EmitExpression(expression);             // entier normal (ou à virgule ramené à un entier)
+                    EmitExpression(expression);             // entier normal
                     EmitExtendToLong();
                     return;
             }
