@@ -119,16 +119,31 @@
                 <MenuItem x:Name="LoaderMenu" Header="_Chargeur BASIC sur la disquette (NOM.BAS)"
                           ToggleType="CheckBox" Click="OnLoaderClick" />
                 <Separator />
-                <MenuItem x:Name="WrapMenu" Header="_Lignes longues sur plusieurs lignes, comme le CPC"
+                <MenuItem x:Name="WrapMenu" Header="Retour à la _ligne automatique"
                           ToggleType="CheckBox" Click="OnWrapClick" />
                 <!-- D240 : messages d'erreur dans l'ordre des rangées -->
                 <MenuItem x:Name="SortMenu" Header="Messages d'erreur dans l'o_rdre des rangées"
                           ToggleType="CheckBox" Click="OnSortClick" />
                 <MenuItem x:Name="ContrastMenu" Header="Contraste é_levé" InputGesture="Ctrl+H"
                           ToggleType="CheckBox" Click="OnContrastClick" />
-                <MenuItem Header="Texte plus _grand (Ctrl et +)" Click="OnBiggerClick" />
-                <MenuItem Header="Texte plus _petit (Ctrl et -)" Click="OnSmallerClick" />
-                <MenuItem Header="Taille du texte _normale (Ctrl et 0)" Click="OnNormalSizeClick" />
+                <!-- Une seule ligne pour la taille du texte (demande de l'utilisateur, 4 déc. 2026) : [-] Grandeur du texte [+] [N] ;
+                     le menu reste ouvert pour appuyer plusieurs fois ; au clavier : Ctrl et - / Ctrl et + / Ctrl et 0 -->
+                <MenuItem StaysOpenOnClick="True">
+                    <MenuItem.Header>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="-" Click="OnSmallerClick" MinWidth="36" Padding="8,2"
+                                    HorizontalContentAlignment="Center" BorderBrush="Black" BorderThickness="1"
+                                    ToolTip.Tip="Texte plus petit (Ctrl et -)" />
+                            <TextBlock Text="Grandeur du texte" VerticalAlignment="Center" />
+                            <Button Content="+" Click="OnBiggerClick" MinWidth="36" Padding="8,2"
+                                    HorizontalContentAlignment="Center" BorderBrush="Black" BorderThickness="1"
+                                    ToolTip.Tip="Texte plus grand (Ctrl et +)" />
+                            <Button Content="N" Click="OnNormalSizeClick" MinWidth="36" Padding="8,2"
+                                    HorizontalContentAlignment="Center" BorderBrush="Black" BorderThickness="2"
+                                    ToolTip.Tip="Taille du texte normale (Ctrl et 0)" />
+                        </StackPanel>
+                    </MenuItem.Header>
+                </MenuItem>
             </MenuItem>
             <MenuItem Header="_Aide">
                 <MenuItem Header="_Raccourcis clavier" InputGesture="F1" Click="OnShortcutsClick" />

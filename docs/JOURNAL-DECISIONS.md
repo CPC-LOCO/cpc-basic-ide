@@ -1993,6 +1993,13 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Compilateur, en plus de D238 :** une virgule oubliée dans une commande d'écran ou de dessin (« INK 0 1 », « LOCATE 5 3 », « BOX 10 20,30,40 ») donne aussi « EXEMPLE : » (avant : seulement « le nombre de valeurs est incorrect »), trouvé grâce à un test.
 - Fait : `src\CpcBasic.Core\Editing\LineCorrector.cs` (nouveau), `Diagnostic.cs` (FixColumn, FixInsert, WithFix, FixInfo), `Parser.cs` (FixByInsertion rend aussi le signe et la colonne ; ParseScreenCommand), `src\CpcIde\CorrectorWindow.cs` (nouveau), `MainWindow.axaml` et `MainWindow.axaml.cs` (RunCorrectorAsync, Verify avec bilan). Tests : `LineCorrectorTests.cs`. Exemple : `examples\corrige.bas`.
 
+
+## D253 : menu Options plus clair (4 déc. 2026) (demandes de l'utilisateur : « c'est le nom de ce menu trop long qui ne va pas, on ne sait pas ce qu'il veut dire » ; « remplacer les trois lignes de taille par [-] Grandeur du texte [+] [N], afin d'éviter les menus trop chargés » ; Validé le 4 déc. 2026 : capture de l'utilisateur, « super »)
+
+- **« Lignes longues sur plusieurs lignes, comme le CPC »** (D113), coupé à l'écran et peu clair, devient **« Retour à la ligne automatique »** (nom du Bloc-notes de Windows) ; même réglage (WordWrap), même lettre (Alt+O puis L) ; messages affichés en cochant ou décochant réécrits.
+- **Taille du texte :** les trois lignes « Texte plus grand / plus petit / Taille normale » remplacées par une seule : boutons **-**, **+** et **N** autour de « Grandeur du texte » ; le menu reste ouvert pour appuyer plusieurs fois (StaysOpenOnClick) ; bulle d'aide avec le raccourci sur chaque bouton ; raccourcis inchangés (Ctrl et -, Ctrl et +, Ctrl et 0).
+- Fait : `src\CpcIde\MainWindow.axaml`, `MainWindow.axaml.cs`.
+
 ---
 
 ## Notes de fin de session (modèle)

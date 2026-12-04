@@ -311,8 +311,8 @@ public partial class MainWindow : Window
         settings.Save();
         ApplyAppearance();
         ShowMessage(settings.WordWrap
-            ? "Lignes longues : elles continuent sur la ligne suivante de l'écran, comme sur le CPC (le numéro n'est affiché qu'une fois)."
-            : "Lignes longues : sur une seule ligne, avec une barre de défilement en bas.");
+            ? "Retour à la ligne automatique : une ligne trop longue continue sur la rangée suivante de l'écran, comme sur le CPC (le numéro n'est affiché qu'une fois)."
+            : "Retour à la ligne automatique arrêté : une ligne trop longue reste sur une seule rangée, avec une barre de défilement en bas.");
     }
 
     // D240 : messages d'erreur dans l'ordre des rangées, ou dans l'ordre où le compilateur les trouve
