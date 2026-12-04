@@ -2022,6 +2022,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Reste :** la cartouche GX4000 (saisie à la manette, D184).
 - **Remarque de l'essai :** des espaces tapés avant le prénom sont gardés (« Bonjour   CLAUDE AI ») : c'est le comportement actuel d'INPUT A$ dans le projet ; à comparer un jour avec le vrai BASIC.
 
+
+## D256 : INPUT TYPO et ACCEPT TYPO sur la cartouche GX4000 (4 déc. 2026) (dernière étape de la zone d'écriture TYPO ; Validé le 4 déc. 2026 : 2563 tests réussis ; examples\gxtypo.bas dans AMSpiriT, clavier comme manette : « c'est ok cette fois »)
+
+- **Saisie à la manette (D184) dans le bloc :** la molette du système (MOLUN, entrée fixe &004C) est appelée passage par passage ; pendant INPUT TYPO, elle ne dessine plus elle-même (&BE3E = 1, test au début de son DESSINE) ; la lettre proposée, ou le carré vide, est écrite par TYPO à la place du « _ », **en couleurs inversées**, et récrite seulement quand elle change. ACCEPT TYPO : seuls les caractères permis défilent (D225). Module `TypoInputCart` (le même que `TypoInput`, avec la touche lue par la molette).
+- **TYPO, une lettre inversée :** une lettre peut être dessinée en couleurs inversées même si elle partage son caractère de 8 × 8 avec la lettre d'avant (dessins recopiés et inversés : COPYINV ; lignes 1 et 8 pleines sous la lettre inversée) ; l'état inversé suit la lettre en attente (PENDINV).
+- **Défaut vu à l'essai :** un carré inversé apparaissait entre « ? » et le premier chiffre pendant le choix du deuxième (l'état inversé de la lettre en attente n'était pas remis au départ de la ligne) ; corrigé (SAVEPOS / RESTPOS gardent aussi PENDINV).
+- Fait : `TypoRuntime.cs`, `Gx4000System.cs` (DESSINE de la molette), `CodeGenerator.cs`, `RuntimeLibrary.cs`. Tests : `TypoTests.cs` (+2). Exemple : `examples\gxtypo.bas`.
+- **La zone d'écriture TYPO est terminée** (D254 à D256) : BLOC, TYPO comme PRINT, INPUT TYPO, ACCEPT TYPO, sur CPC et sur la cartouche.
+
 ---
 
 ## Notes de fin de session (modèle)

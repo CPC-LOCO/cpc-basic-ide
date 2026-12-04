@@ -3432,7 +3432,7 @@ public static class CodeGenerator
 
                     // INPUT TYPO, ACCEPT TYPO (D255) : question, saisie et messages en petits caractères
                     if (input.Typo)
-                        required.Add(RuntimeLibrary.TypoInputName);
+                        required.Add(options.Cartridge ? RuntimeLibrary.TypoInputCartName : RuntimeLibrary.TypoInputName);   // D256
                     void Say(string text)
                     {
                         if (text.Length == 0)

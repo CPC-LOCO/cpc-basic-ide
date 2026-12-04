@@ -5099,6 +5099,9 @@ public static class Gx4000System
         EFFACE: LD A,32
                 LD B,0
         DESSINE: LD C,A
+                LD A,(&BE3E)            ; INPUT TYPO (D256) : la lettre proposée est dessinée par TYPO
+                OR A
+                RET NZ
                 LD A,(&BE1D)            ; largeur de la fenêtre (D190)
                 LD D,A
                 LD A,(&BE00)

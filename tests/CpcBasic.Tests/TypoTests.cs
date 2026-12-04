@@ -9,6 +9,7 @@ using System.Linq;
 using CpcBasic.Core;
 using CpcBasic.Core.Codegen;
 using CpcBasic.Core.Language;
+using CpcBasic.Core.Output;
 using CpcBasic.Core.Libraries;
 using Xunit;
 
@@ -363,5 +364,29 @@ public class TypoTests
 
         Assert.Equal("AB\r\n", cpu.Output.ToString());
         Assert.Equal((32, 399), Position(cpu));                        // « ? » puis « AB » : deux caractères de 16
+    }
+
+    // ---------- Cartouche GX4000 (D256) : la saisie à la manette, la lettre proposée dessinée par TYPO ----------
+
+    [Fact]
+    public void Sur_la_cartouche_INPUT_TYPO_passe_par_la_molette()
+    {
+        AnalysisResult analysis = BasicAnalyzer.Analyze("10 BLOC 0, 0, 80, 16 : INPUT TYPO N$ : ACCEPT TYPO \"ON\", R$");
+        GeneratedProgram cart = CodeGenerator.Generate(analysis.Program, 0x4000, CompilerOptions.Default with { Cartridge = true });
+        GeneratedProgram cpc = CodeGenerator.Generate(analysis.Program, 0x4000);
+
+        Assert.Contains(RuntimeLibrary.TypoInputCartName, cart.Modules);
+        Assert.DoesNotContain(RuntimeLibrary.TypoInputName, cart.Modules);
+        Assert.Contains(RuntimeLibrary.TypoInputName, cpc.Modules);
+        Assert.Contains(RuntimeLibrary.AcceptWheelName, cart.Modules);   // ACCEPT TYPO : seulement les caractères permis
+    }
+
+    [Fact]
+    public void INPUT_TYPO_va_sur_la_cartouche()
+    {
+        CartridgeResult result = Compiler.CompileToCartridge("10 BLOC 0, 0, 80, 16, 1 : INPUT TYPO \"NOM\"; N$ : TYPO N$");
+
+        Assert.Empty(result.Diagnostics);
+        Assert.NotNull(result.Cartridge);
     }
 }

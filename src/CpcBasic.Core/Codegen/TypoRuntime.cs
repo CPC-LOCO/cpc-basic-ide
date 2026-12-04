@@ -136,6 +136,40 @@ public static class TypoRuntime
                 LD (CURX),HL
                 LD A,(PREM)
                 LD (PEND),A
+                LD A,(INV1)
+                LD (PENDINV),A
+                RET
+
+                ; DE = 1er dessin, HL = 2e -> DE = B1, BC = B2 : copies, inversées selon INV1, INV2
+        COPYINV:
+                PUSH HL
+                LD HL,B1
+                LD A,(INV1)
+                LD C,A
+                CALL CP3
+                POP DE
+                LD HL,B2
+                LD A,(INV2)
+                LD C,A
+                CALL CP3
+                LD DE,B1
+                LD BC,B2
+                RET
+        CP3:    LD B,3
+        CP3L:   LD A,(DE)
+                XOR C
+                LD (HL),A
+                INC DE
+                INC HL
+                DJNZ CP3L
+                RET
+
+                ; HL = fiche : texte écrit avec « ; », sa dernière lettre en couleurs inversées (D256)
+        SAYINV: LD A,&FF
+                LD (INVLAST),A
+                CALL SAY
+                XOR A
+                LD (INVLAST),A
                 RET
 
                 ; --- pour INPUT TYPO (D255) : écrire un texte au curseur avec « ; » (HL = fiche), ou passer à la ligne ---
@@ -167,12 +201,16 @@ public static class TypoRuntime
                 LD (SY),DE
                 LD A,(PEND)
                 LD (SPEND),A
+                LD A,(PENDINV)          ; inversée ou non (D256 : sinon l'espace de la question restait inversé)
+                LD (SPINV),A
                 LD A,(NSCR)
                 LD (SNSCR),A
                 RET
         RESTPOS:
                 LD A,(SPEND)
                 LD (PEND),A
+                LD A,(SPINV)
+                LD (PENDINV),A
                 LD A,(BON)
                 OR A
                 JR Z,RP1
@@ -223,8 +261,12 @@ public static class TypoRuntime
                 RET Z
                 CALL GETCH
                 LD (PREM),A
+                LD A,(LASTINV)
+                LD (INV1),A
                 CALL GETCH
                 LD C,A
+                LD A,(LASTINV)
+                LD (INV2),A
                 LD A,(PREM)
                 PUSH BC
                 CALL ADRESSE
@@ -232,26 +274,38 @@ public static class TypoRuntime
                 POP BC
                 LD A,C
                 CALL ADRESSE
-                LD B,H
-                LD C,L
+                CALL COPYINV            ; DE, BC = les deux dessins (inversés pour la lettre proposée, D256)
                 LD HL,LIGNES+1
                 CALL UNIR
                 CALL UNIR
                 CALL UNIR
+                LD A,(INV1)             ; lignes 1 et 8 : vides, ou pleines sous une lettre inversée
+                AND &F0
+                LD B,A
+                LD A,(INV2)
+                AND &0F
+                OR B
+                LD (LIGNES),A
+                LD (LIGNES+7),A
                 CALL PLACEB
                 CALL DESSINE
                 JR PAIRE
 
                 ; A = lettre suivante : celle qui attendait (PEND), puis celles du texte ; à la fin, un espace (IMPAIR = 1)
+        ; LASTINV = &FF si cette lettre est montrée en couleurs inversées (lettre proposée à la manette, D256)
         GETCH:  LD A,(PEND)
                 OR A
                 JR Z,GC1
                 PUSH AF
+                LD A,(PENDINV)
+                LD (LASTINV),A
                 XOR A
                 LD (PEND),A
                 POP AF
                 RET
-        GC1:    LD A,(COMPTE)
+        GC1:    XOR A
+                LD (LASTINV),A
+                LD A,(COMPTE)
                 OR A
                 JR NZ,GC2
                 LD A,1
@@ -260,7 +314,10 @@ public static class TypoRuntime
                 RET
         GC2:    DEC A
                 LD (COMPTE),A
-                PUSH HL
+                JR NZ,GC3
+                LD A,(INVLAST)          ; la dernière lettre du texte : inversée ?
+                LD (LASTINV),A
+        GC3:    PUSH HL
                 LD HL,(LETTRE)
                 LD A,(HL)
                 INC HL
@@ -878,9 +935,17 @@ public static class TypoRuntime
         FOND:   DS 1
         BON:    DB 0                    ; 1 : un bloc est défini
         PEND:   DB 0                    ; lettre qui attend le TYPO suivant (0 : aucune)
+        PENDINV: DB 0                   ; elle est inversée (&FF) ou non (D256)
+        INVLAST: DB 0                   ; &FF : la dernière lettre du texte est inversée
+        LASTINV: DS 1
+        INV1:   DS 1
+        INV2:   DS 1
+        B1:     DS 3
+        B2:     DS 3
         NSCR:   DB 0                    ; rangées remontées (compteur qui tourne)
         SNSCR:  DS 1
         SPEND:  DS 1
+        SPINV:  DS 1
         SX:     DS 2
         SY:     DS 2
         PREM:   DS 1
@@ -1022,7 +1087,7 @@ public static class TypoRuntime
         TL1:    LD A,1                  ; la ligne et le curseur « _ », puis retour au départ
                 CALL DRAW
                 CALL RESTPOS
-        TLK:    CALL &BB06              ; KM WAIT CHAR
+        TLK:    CALL KEY                ; KM WAIT CHAR, ou la molette de la cartouche (D256)
                 CP 13
                 JR Z,TLDONE
                 CP 127
@@ -1119,6 +1184,7 @@ public static class TypoRuntime
                 CALL SAY
                 JP NL
 
+        @KEY@
         FICHE:  DS 3
         TAILC:  DB 2
                 DW TXC
@@ -1141,13 +1207,78 @@ public static class TypoRuntime
         "INPTR" => "rt_inp_ptr",
         "INALLOW" => "rt_in_allow",
         "INMAX" => "rt_in_max",
-        "SAY" or "NL" or "SAVEPOS" or "RESTPOS" => "rt_ty_" + name,
+        "SAY" or "SAYINV" or "NL" or "SAVEPOS" or "RESTPOS" => "rt_ty_" + name,
         _ => null
     };
 
-    public static void EmitInput(Z80Emitter emitter)
+    const string CpcKey = """
+        KEY:    CALL &BB06              ; KM WAIT CHAR
+                RET
+        """;
+
+    /// <summary>
+    /// D256 : sur la cartouche, la saisie à la manette (D184) passe par la molette du système (MOLUN, entrée fixe &amp;004C),
+    /// qui ne dessine plus (&amp;BE3E = 1) : la lettre proposée (ou le carré vide) est écrite par TYPO à la place du « _ »,
+    /// en couleurs inversées, et récrite seulement quand elle change.
+    /// </summary>
+    const string CartKey = """
+        KEY:    LD A,1
+                LD (&BE3E),A            ; la molette du système ne dessine plus
+                LD HL,&FFFF
+                LD (LASTP),HL
+        GK1:    CALL &004C              ; MOLUN : un passage ; retenue = fini, A = caractère
+                JR C,GKEND
+                LD HL,(&BE0A)           ; lettre proposée, ou 0 pour le carré vide
+                LD A,(&BE10)
+                OR A
+                JR NZ,GK2
+                LD HL,0
+        GK2:    LD DE,(LASTP)
+                OR A
+                SBC HL,DE
+                ADD HL,DE
+                JR Z,GKW
+                LD (LASTP),HL
+                LD A,H
+                OR L
+                LD A,32
+                JR Z,GK3
+                LD A,(HL)
+        GK3:    LD (TXP),A
+                XOR A                   ; la ligne, la lettre proposée inversée, un espace, puis retour au départ
+                CALL DRAW
+                LD HL,TAILP
+                CALL SAYINV
+                LD HL,TAILE
+                CALL SAY
+                CALL RESTPOS
+        GKW:    LD D,24                 ; environ 1/50 de seconde, comme la molette
+        GKW1:   LD B,0
+        GKW2:   DJNZ GKW2
+                DEC D
+                JR NZ,GKW1
+                JR GK1
+        GKEND:  LD B,A
+                XOR A
+                LD (&BE3E),A
+                LD A,B
+                RET
+        LASTP:  DS 2
+        TAILP:  DB 1
+                DW TXP
+        TAILE:  DB 1
+                DW TXS
+        TXP:    DB 32
+        """;
+
+    public static void EmitInput(Z80Emitter emitter) => EmitInput(emitter, false);
+
+    public static void EmitInputCartridge(Z80Emitter emitter) => EmitInput(emitter, true);
+
+    static void EmitInput(Z80Emitter emitter, bool cartridge)
     {
-        IReadOnlyList<AsmError> errors = Z80Assembler.Assemble(InputSource, emitter, "rt_tl_", ResolveInput);
+        string source = InputSource.Replace("@KEY@", cartridge ? CartKey : CpcKey);
+        IReadOnlyList<AsmError> errors = Z80Assembler.Assemble(source, emitter, "rt_tl_", ResolveInput);
         if (errors.Count > 0)
             throw new InvalidOperationException("Module INPUT TYPO : " + string.Join(" / ", errors.Select(e => e.ToString())));
     }

@@ -98,6 +98,7 @@ public static class RuntimeLibrary
     public const string ScrollName = "Scroll";          // SCROLL (D232) : voir ScrollRuntime
     public const string TypoName = "Typo";              // TYPO, DEFTYPO, BLOC (D254) : voir TypoRuntime
     public const string TypoInputName = "TypoInput";    // INPUT TYPO, ACCEPT TYPO (D255) : voir TypoRuntime
+    public const string TypoInputCartName = "TypoInputCart";   // la même chose sur la cartouche, à la manette (D256)
     public const string AcceptWheelName = "AcceptWheel"; // ACCEPT sur la cartouche (D225) : voir AcceptWheelRuntime
     public const string EffectsName = "Effects";        // réserve des numéros d'enveloppes des effets (D218)
     public const string LineName = "Line";              // DRAW, DRAWR rapides (D204) : voir LineRuntime
@@ -992,6 +993,7 @@ public static class RuntimeLibrary
         [ScrollName] = new RuntimeModule(ScrollName, [], ScrollRuntime.Emit),
         [TypoName] = new RuntimeModule(TypoName, [], TypoRuntime.Emit),
         [TypoInputName] = new RuntimeModule(TypoInputName, [TypoName, InputName], TypoRuntime.EmitInput),
+        [TypoInputCartName] = new RuntimeModule(TypoInputCartName, [TypoName, InputName], TypoRuntime.EmitInputCartridge),
         [LongName] = new RuntimeModule(LongName, [PrintFitName, ErrorName], LongRuntime.Emit),
         [LongRealName] = new RuntimeModule(LongRealName, [LongName, ErrorName], LongRuntime.EmitReal),
         [LongInputName] = new RuntimeModule(LongInputName, [LongName, InputName], LongRuntime.EmitInput),
