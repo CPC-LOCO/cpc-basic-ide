@@ -1945,6 +1945,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **À faire dans le compilateur (noté) :** refuser à la compilation, avec un message clair, un programme qui dépasse &A67B, au lieu du « Memory full » du CPC.
 - Suite : étape 3 (message TYPO lettre par lettre), 4 (réglages des guirlandes si besoin), 5 (sauvegarde de la carte).
 
+## D247 : programme du concours de Noël, version « carte au hasard » (4 déc. 2026) (remplace la composition de D246, jugée trop difficile à manier par l'utilisateur ; modèle : son concours de l'an dernier, un programme de 2 lignes qui dessine une carte au hasard après la saisie d'un message ; Validé le 4 déc. 2026 dans WinAPE : « ça marche mieux comme ça »)
+
+- **Principe :** on tape le message, la carte se dessine au hasard ; ESPACE (TIR 1) : un autre décor avec le même message ; RETURN (TIR 2) : RUN, tout recommence avec un nouveau message (choix de l'utilisateur, après deux essais d'une nouvelle saisie dans le programme qui laissaient un message vide). Pas de sauvegarde : une copie d'écran suffit ; la même version marche sur CPC et GX4000. Rien n'est écrit sur la carte.
+- **Message :** tapé directement dans l'âtre, en TYPO, comme dans une fenêtre (ce qu'on tape est ce qu'on voit) : 6 lignes de 10 caractères, passage à la ligne tout seul, centrage par des espaces ; DEL efface, ENTRÉE termine ; à la manette : haut/bas la lettre, droite l'écrit, gauche efface, TIR 1 termine. Caractères permis : lettres, chiffres, ! ? . , : - ' é à ù. CLEAR INPUT avant la saisie.
+- **Décor au hasard :** ciel étoilé, quartier de lune (deux cercles décalés, validé « parfait »), sol de 2 lignes (tout est posé dessus) ; cheminée à gauche ou à droite (âtre de 12 caractères : un espace de chaque côté du texte), 2 ou 3 cadeaux sur la tablette et une guirlande qui pend devant ; grand sapin (70 %) ou deux petits ; sortes vert, enneigé, **bleuté** (remplace le doré, jugé pas assez beau) ; sapins agrandis ; guirlandes aux **couleurs fixes et variées** (une copie d'écran fige tout ; plus d'encres qui tournent) ; boules en rangées régulières, deux voisines jamais de la même couleur ; 3 à 6 cadeaux au pied, 10 combinaisons de couleurs, largeur et hauteur variées.
+- **Défauts trouvés en essai :** le 10e caractère d'une ligne n'apparaissait pas et le curseur restait en fin de ligne (la ligne d'avant est maintenant redessinée) ; seule la grande touche RETURN était lue (la petite ENTER aussi maintenant) ; GO est un mot réservé (variable renommée).
+- **À faire dans l'éditeur (noté) :** remarquer qu'un fichier ouvert a été changé sur le disque et proposer de le recharger ; aujourd'hui F5 réenregistre l'ancienne version par-dessus (arrivé avec noel.bas).
+
 ---
 
 ## Notes de fin de session (modèle)
