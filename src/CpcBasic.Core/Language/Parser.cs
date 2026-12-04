@@ -1315,6 +1315,15 @@ public static class Parser
             case "ACCEPT":                              // D223 : saisie limitée à certains caractères
                 return ParseAccept(tokens, pos, statements, diagnostics);
 
+            case "INPUT" when IsWord(tokens[pos + 1], "TYPO"):    // D255 : INPUT TYPO, comme INPUT, en petits caractères
+            {
+                int count = statements.Count;
+                int end = ParseInput(tokens, pos, statements, diagnostics, pos + 2);
+                if (statements.Count == count + 1 && statements[count] is InputStatement typoInput)
+                    statements[count] = typoInput with { Typo = true };
+                return end;
+            }
+
             case "INPUT":
                 return ParseStreamCommand(tokens, pos, 1, statements, diagnostics, "INPUT", true,
                                           rest => ParseInput(tokens, pos, statements, diagnostics, rest));
@@ -1673,6 +1682,9 @@ public static class Parser
     {
         int line = tokens[pos].Line;
         pos++;
+        bool typo = IsWord(tokens[pos], "TYPO");             // D255 : ACCEPT TYPO
+        if (typo)
+            pos++;
         Expression? allowed = ParseAnyExpression(tokens, ref pos, diagnostics);
         if (allowed is null)
             return SkipToStatementEnd(tokens, pos);
@@ -1714,7 +1726,7 @@ public static class Parser
         {
             if (input.Variables.Count != 1)
                 diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, line, AcceptSignature));
-            statements[count] = input with { Allowed = allowed, MaxLength = length };
+            statements[count] = input with { Allowed = allowed, MaxLength = length, Typo = typo };
         }
         return end;
     }

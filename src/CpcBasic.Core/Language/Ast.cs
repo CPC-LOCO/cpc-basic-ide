@@ -580,6 +580,9 @@ public sealed record InputStatement(int SourceLine, string? Prompt, bool Questio
                                     IReadOnlyList<IReadOnlyList<Expression>?>? Indexes = null,
                                     Expression? Allowed = null, Expression? MaxLength = null) : Statement(SourceLine)
 {
+    /// <summary>INPUT TYPO, ACCEPT TYPO (D255) : question et saisie en petits caractères, dans le BLOC s'il y en a un.</summary>
+    public bool Typo { get; init; }
+
     /// <summary>
     /// Ce que reçoit chaque nombre tapé : une variable, ou une case de tableau (INPUT T(I), D059).
     /// Indexes[i] donne les numéros de case quand la i-ème cible est un tableau, sinon null.

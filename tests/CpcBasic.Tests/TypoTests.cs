@@ -301,4 +301,67 @@ public class TypoTests
         AssertChar(cpu, 304, 199, AB, paper: 2);                     // le 3e, après le défilement de la seule rangée
         AssertChar(cpu, 312, 199, Blank, paper: 2);
     }
+
+    // ---------- INPUT TYPO, ACCEPT TYPO (D255) ----------
+
+    static MiniZ80 Typed(string source, string keys, byte mode = 1) => Run(source, c =>
+    {
+        c.ScreenMode = mode;
+        foreach (char key in keys)
+            c.KeyQueue.Enqueue((byte)key);
+    });
+
+    [Fact]
+    public void INPUT_TYPO_et_ACCEPT_TYPO_se_lisent()
+    {
+        var input = Assert.IsType<InputStatement>(BasicAnalyzer.Analyze("10 INPUT TYPO \"NOM\";N$").Program.Statements[0]);
+        Assert.True(input.Typo);
+        Assert.Equal("NOM", input.Prompt);
+        var accept = Assert.IsType<InputStatement>(BasicAnalyzer.Analyze("10 ACCEPT TYPO \"0123\",2,\"AGE\";A").Program.Statements[0]);
+        Assert.True(accept.Typo);
+        Assert.NotNull(accept.Allowed);
+        Assert.False(Assert.IsType<InputStatement>(BasicAnalyzer.Analyze("10 INPUT A").Program.Statements[0]).Typo);
+    }
+
+    [Fact]
+    public void INPUT_TYPO_lit_un_texte_dans_le_bloc()
+    {
+        MiniZ80 cpu = Typed(Bloc + "20 INPUT TYPO \"NOM\";N$\n30 TYPO N$\n40 PRINT N$", "AB\r");
+
+        Assert.Equal("AB\r\n", cpu.Output.ToString());                // rien d'écrit par le firmware avant
+        AssertChar(cpu, 8, 191, AB, paper: 2);                         // TYPO N$ : à la ligne après la saisie
+    }
+
+    [Fact]
+    public void DEL_efface_la_derniere_lettre()
+    {
+        MiniZ80 cpu = Typed(Bloc + "20 INPUT TYPO N$\n30 PRINT N$", "AX\u007FB\r");
+
+        Assert.Equal("AB\r\n", cpu.Output.ToString());
+    }
+
+    [Fact]
+    public void INPUT_TYPO_lit_un_nombre_et_recommence_si_c_est_faux()
+    {
+        MiniZ80 cpu = Typed(Bloc + "20 INPUT TYPO \"NOMBRE\";A\n30 PRINT A", "X\r12\r");
+
+        Assert.Equal(" 12 \r\n", cpu.Output.ToString());             // « ?Redo from start » en petits caractères
+    }
+
+    [Fact]
+    public void ACCEPT_TYPO_ne_prend_que_les_caracteres_permis()
+    {
+        MiniZ80 cpu = Typed(Bloc + "20 ACCEPT TYPO \"0123456789\",2,\"AGE\";A\n30 PRINT A", "1a234\r");
+
+        Assert.Equal(" 12 \r\n", cpu.Output.ToString());
+    }
+
+    [Fact]
+    public void INPUT_TYPO_sans_bloc_au_curseur_graphique()
+    {
+        MiniZ80 cpu = Typed("10 MOVE 0, 399\n20 INPUT TYPO N$\n30 PRINT N$", "AB\r");
+
+        Assert.Equal("AB\r\n", cpu.Output.ToString());
+        Assert.Equal((32, 399), Position(cpu));                        // « ? » puis « AB » : deux caractères de 16
+    }
 }

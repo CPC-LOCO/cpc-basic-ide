@@ -231,6 +231,9 @@ Ensuite TYPO ecrit dans le bloc comme PRINT dans une fenetre : a la
 ligne apres chaque TYPO (sauf avec ";" a la fin), a la ligne quand
 la ligne est pleine, le bloc remonte quand il est plein ; x et y se
 comptent depuis le coin du bloc (exemple : bloc.bas).
+INPUT TYPO et ACCEPT TYPO : comme INPUT et ACCEPT, en petits
+caracteres, dans le bloc (exemple : intypo.bas). DEL efface la
+derniere lettre, ENTREE valide.
 
 
 7. ASSEMBLEUR SEUL (nouveau dans la 0.6.0)

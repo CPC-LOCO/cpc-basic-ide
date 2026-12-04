@@ -3430,19 +3430,40 @@ public static class CodeGenerator
                         emitter.CallLabel(AcceptWheelRuntime.ClearLabel);
                     }
 
+                    // INPUT TYPO, ACCEPT TYPO (D255) : question, saisie et messages en petits caractères
+                    if (input.Typo)
+                        required.Add(RuntimeLibrary.TypoInputName);
+                    void Say(string text)
+                    {
+                        if (text.Length == 0)
+                            return;
+                        EmitString(new StringLiteralExpression(text));
+                        emitter.CallLabel(TypoRuntime.SayLabel);
+                    }
+
                     emitter.Label(retry);
-                    if (input.Prompt is not null)
-                        EmitText(input.Prompt);
-                    if (input.Question)
-                        EmitText("? ");
-                    emitter.CallLabel(input.Allowed is null ? RuntimeLibrary.InputLineLabel : RuntimeLibrary.AcceptLineLabel);
-                    if (!input.NoNewline)
-                        EmitText("\r\n");
+                    if (input.Typo)
+                    {
+                        Say((input.Prompt ?? "") + (input.Question ? "? " : ""));
+                        emitter.CallLabel(input.Allowed is null ? TypoRuntime.InputLineLabel : TypoRuntime.AcceptLineLabel);
+                        if (!input.NoNewline)
+                            emitter.CallLabel(TypoRuntime.NewLineLabel);
+                    }
+                    else
+                    {
+                        if (input.Prompt is not null)
+                            EmitText(input.Prompt);
+                        if (input.Question)
+                            EmitText("? ");
+                        emitter.CallLabel(input.Allowed is null ? RuntimeLibrary.InputLineLabel : RuntimeLibrary.AcceptLineLabel);
+                        if (!input.NoNewline)
+                            EmitText("\r\n");
+                    }
 
                     for (int i = 0; i < input.Variables.Count; i++)
                     {
                         if (i > 0)
-                            emitter.CallLabel(RuntimeLibrary.InputMoreLabel);
+                            emitter.CallLabel(input.Typo ? TypoRuntime.InputMoreLabel : RuntimeLibrary.InputMoreLabel);
                         if (VariableNames.IsString(input.Variables[i]))
                         {
                             // INPUT A$ (D062) ou INPUT N$(I) (D065) : DE = fiche qui reçoit le texte, avant toute lecture
@@ -3512,10 +3533,18 @@ public static class CodeGenerator
                         }
                         EmitStore(slot);
                     }
-                    emitter.CallLabel(RuntimeLibrary.InputEndLabel);
+                    emitter.CallLabel(input.Typo ? TypoRuntime.InputEndLabel : RuntimeLibrary.InputEndLabel);
                     emitter.JpLabel(done);
                     emitter.Label(redo);
-                    EmitText("?Redo from start\r\n");
+                    if (input.Typo)
+                    {
+                        Say("?Redo from start");
+                        emitter.CallLabel(TypoRuntime.NewLineLabel);
+                    }
+                    else
+                    {
+                        EmitText("?Redo from start\r\n");
+                    }
                     emitter.JpLabel(retry);
                     emitter.Label(done);
                     if (cartAccept && input.Allowed is not null)

@@ -49,6 +49,8 @@ public static class TypoRuntime
                 AND D
                 RLCA
                 JR C,PLACE
+                XOR A
+                LD (PEND),A             ; nouvelle place : la lettre qui attendait reste seule
                 CALL &BBC6              ; GRA ASK CURSOR : DE = x, HL = y
                 LD BC,(PX)
                 BIT 7,B
@@ -69,6 +71,9 @@ public static class TypoRuntime
                 LD (ORIGY),HL
                 CALL ROWSET
                 CALL WRITE
+                LD A,(PSEMI)            ; « ; » : comme dans un bloc, pas d'espace en trop (D255)
+                OR A
+                CALL NZ,KEEP
                 LD DE,(CURX)            ; le curseur graphique après le texte
                 LD HL,(CURY)
                 CALL &BBC0                ; GRA MOVE ABSOLUTE
@@ -112,9 +117,18 @@ public static class TypoRuntime
                 JR NZ,TB3
                 CALL NEWLINE            ; comme PRINT : à la ligne, sauf avec « ; » (le défilement attend le texte suivant)
                 JR TB4
-        TB3:    LD A,(IMPAIR)           ; « ; » et un nombre impair : la dernière case (lettre + espace) sera réécrite
-                OR A                    ; avec la première lettre du TYPO suivant (pas d'espace en trop)
-                JR Z,TB4
+        TB3:    CALL KEEP
+        TB4:    LD HL,(CURX)
+                LD (BCURX),HL
+                LD HL,(CURY)
+                LD (BCURY),HL
+                RET
+
+                ; « ; » et un nombre impair : la dernière case (lettre + espace) sera réécrite avec la première lettre
+                ; du TYPO suivant (pas d'espace en trop)
+        KEEP:   LD A,(IMPAIR)
+                OR A
+                RET Z
                 LD HL,(CURX)
                 LD DE,(PAS)
                 OR A
@@ -122,10 +136,73 @@ public static class TypoRuntime
                 LD (CURX),HL
                 LD A,(PREM)
                 LD (PEND),A
-        TB4:    LD HL,(CURX)
+                RET
+
+                ; --- pour INPUT TYPO (D255) : écrire un texte au curseur avec « ; » (HL = fiche), ou passer à la ligne ---
+        SAY:    LD (PTEXT),HL
+                LD A,1
+        SAYA:   LD (PSEMI),A
+                LD HL,&FFFF
+                LD (PX),HL
+                LD (PY),HL
+                JP TYPO
+        NL:     LD HL,EMPTY
+                LD (PTEXT),HL
+                XOR A
+                JR SAYA
+        EMPTY:  DB 0,0,0
+
+                ; garder la place du curseur (SAVEPOS) et y revenir (RESTPOS) ; dans un bloc, en suivant les rangées
+                ; remontées entre-temps
+        SAVEPOS:
+                LD A,(BON)
+                OR A
+                JR Z,SP1
+                LD HL,(BCURX)
+                LD DE,(BCURY)
+                JR SP2
+        SP1:    CALL &BBC6              ; GRA ASK CURSOR : DE = x, HL = y
+                EX DE,HL
+        SP2:    LD (SX),HL
+                LD (SY),DE
+                LD A,(PEND)
+                LD (SPEND),A
+                LD A,(NSCR)
+                LD (SNSCR),A
+                RET
+        RESTPOS:
+                LD A,(SPEND)
+                LD (PEND),A
+                LD A,(BON)
+                OR A
+                JR Z,RP1
+                LD A,(SNSCR)
+                LD B,A
+                LD A,(NSCR)
+                LD (SNSCR),A
+                SUB B                   ; rangées remontées depuis
+                LD HL,(SY)
+                JR Z,RP3
+                LD DE,16
+        RP2:    ADD HL,DE
+                DEC A
+                JR NZ,RP2
+                LD (SY),HL
+                EX DE,HL
+                LD HL,(BTOP)
+                OR A
+                SBC HL,DE
+                JR NC,RP3               ; pas plus haut que le haut du bloc
+                LD HL,(BTOP)
+                LD (SY),HL
+        RP3:    LD HL,(SX)
                 LD (BCURX),HL
-                LD HL,(CURY)
+                LD HL,(SY)
                 LD (BCURY),HL
+                RET
+        RP1:    LD DE,(SX)
+                LD HL,(SY)
+                CALL &BBC0              ; GRA MOVE ABSOLUTE
                 RET
 
                 ; --- le texte, deux lettres à la fois ---
@@ -498,7 +575,10 @@ public static class TypoRuntime
                 RET
 
                 ; le bloc remonte d'un rang (8 lignes) ; la dernière rangée est effacée
-        ROLL:   CALL &B903              ; KL U ROM DISABLE : lire l'écran, pas la ROM du BASIC
+        ROLL:   LD A,(NSCR)             ; une rangée de plus remontée (pour RESTPOS)
+                INC A
+                LD (NSCR),A
+                CALL &B903              ; KL U ROM DISABLE : lire l'écran, pas la ROM du BASIC
                 PUSH AF
                 CALL TOPADR
                 LD A,(BROWS)
@@ -798,6 +878,11 @@ public static class TypoRuntime
         FOND:   DS 1
         BON:    DB 0                    ; 1 : un bloc est défini
         PEND:   DB 0                    ; lettre qui attend le TYPO suivant (0 : aucune)
+        NSCR:   DB 0                    ; rangées remontées (compteur qui tourne)
+        SNSCR:  DS 1
+        SPEND:  DS 1
+        SX:     DS 2
+        SY:     DS 2
         PREM:   DS 1
         IMPAIR: DS 1
         BLEFT:  DS 2
@@ -911,6 +996,161 @@ public static class TypoRuntime
         DB &40,&6A,&C6      ; &7B é
         DB &40,&AA,&A6      ; &7C ù
         """;
+
+    public const string InputLineLabel = "rt_tl_TLINE";        // INPUT TYPO (D255)
+    public const string AcceptLineLabel = "rt_tl_TACCEPT";     // ACCEPT TYPO : rt_in_allow et rt_in_max déjà posés
+    public const string InputMoreLabel = "rt_tl_TMORE";        // « ?? » et une nouvelle ligne quand la ligne est épuisée
+    public const string InputEndLabel = "rt_tl_TEND";          // « ?Extra ignored »
+    public const string SayLabel = "rt_ty_SAY";                // HL = fiche : texte écrit avec « ; »
+    public const string NewLineLabel = "rt_ty_NL";             // à la ligne (dans un bloc)
+
+    /// <summary>
+    /// INPUT TYPO et ACCEPT TYPO (D255) : la ligne tapée est écrite en petits caractères au curseur de TYPO (dans le bloc
+    /// s'il y en a un), avec un curseur « _ » ; une lettre s'ajoute à la fin, DEL efface la dernière, ENTRÉE finit.
+    /// La ligne est rangée dans le tampon d'INPUT (rt_inp_buf), qui est ensuite lu comme pour INPUT (nombres, textes,
+    /// « ?Redo from start »). À chaque touche, la ligne est récrite depuis sa place de départ (SAVEPOS, RESTPOS).
+    /// </summary>
+    const string InputSource = """
+        TLINE:  LD HL,0                 ; INPUT TYPO : toutes les touches, 255 caractères
+                LD (INALLOW),HL
+                LD A,255
+                LD (INMAX),A
+        TACCEPT:
+                XOR A
+                LD (INLEN),A
+                CALL SAVEPOS
+        TL1:    LD A,1                  ; la ligne et le curseur « _ », puis retour au départ
+                CALL DRAW
+                CALL RESTPOS
+        TLK:    CALL &BB06              ; KM WAIT CHAR
+                CP 13
+                JR Z,TLDONE
+                CP 127
+                JR Z,TLDEL
+                CP 32
+                JR C,TLK                ; autre touche de commande : ignorée
+                LD C,A
+                LD A,(INMAX)
+                LD B,A
+                LD A,(INLEN)
+                CP B
+                JR NC,TLK               ; ligne pleine
+                LD HL,(INALLOW)         ; ACCEPT : la touche doit être dans le texte des caractères permis
+                LD A,H
+                OR L
+                JR Z,TLOK
+                LD B,(HL)
+                LD A,B
+                OR A
+                JR Z,TLK
+                INC HL
+                LD E,(HL)
+                INC HL
+                LD D,(HL)
+        TLF:    LD A,(DE)
+                CP C
+                JR Z,TLOK
+                INC DE
+                DJNZ TLF
+                JR TLK
+        TLOK:   LD A,(INLEN)
+                LD E,A
+                LD D,0
+                LD HL,INBUF
+                ADD HL,DE
+                LD (HL),C
+                INC A
+                LD (INLEN),A
+                JR TL1
+        TLDEL:  LD A,(INLEN)
+                OR A
+                JR Z,TLK
+                DEC A
+                LD (INLEN),A
+                JR TL1
+        TLDONE: LD A,2                  ; la ligne sans curseur, puis le curseur juste après le texte
+                CALL DRAW
+                CALL RESTPOS
+                XOR A
+                CALL DRAW
+                LD A,(INLEN)
+                LD E,A
+                LD D,0
+                LD HL,INBUF
+                ADD HL,DE
+                LD (HL),0               ; fin du texte : un octet à 0
+                LD HL,INBUF
+                LD (INPTR),HL
+                RET
+
+                ; la ligne tapée, puis A = 0 : rien, 1 : « _ », 2 : « _ » effacé
+        DRAW:   PUSH AF
+                LD A,(INLEN)
+                LD (FICHE),A
+                LD HL,INBUF
+                LD (FICHE+1),HL
+                LD HL,FICHE
+                CALL SAY
+                POP AF
+                OR A
+                RET Z
+                LD HL,TAILC
+                DEC A
+                JR Z,DR1
+                LD HL,TAILS
+        DR1:    JP SAY
+
+                ; INPUT A, B : la ligne est épuisée : « ?? » et une nouvelle ligne
+        TMORE:  LD HL,(INPTR)
+                LD A,(HL)
+                OR A
+                RET NZ
+                LD HL,QQ
+                CALL SAY
+                CALL TLINE
+                JP NL
+
+                ; il reste du texte après la dernière variable : « ?Extra ignored »
+        TEND:   LD HL,(INPTR)
+                LD A,(HL)
+                OR A
+                RET Z
+                LD HL,EXTRA
+                CALL SAY
+                JP NL
+
+        FICHE:  DS 3
+        TAILC:  DB 2
+                DW TXC
+        TAILS:  DB 2
+                DW TXS
+        QQ:     DB 3
+                DW TXQ
+        EXTRA:  DB 14
+                DW TXE
+        TXC:    DB "_ "
+        TXS:    DB "  "
+        TXQ:    DB "?? "
+        TXE:    DB "?Extra ignored"
+        """;
+
+    static string? ResolveInput(string name) => name switch
+    {
+        "INBUF" => "rt_inp_buf",
+        "INLEN" => "rt_inp_len",
+        "INPTR" => "rt_inp_ptr",
+        "INALLOW" => "rt_in_allow",
+        "INMAX" => "rt_in_max",
+        "SAY" or "NL" or "SAVEPOS" or "RESTPOS" => "rt_ty_" + name,
+        _ => null
+    };
+
+    public static void EmitInput(Z80Emitter emitter)
+    {
+        IReadOnlyList<AsmError> errors = Z80Assembler.Assemble(InputSource, emitter, "rt_tl_", ResolveInput);
+        if (errors.Count > 0)
+            throw new InvalidOperationException("Module INPUT TYPO : " + string.Join(" / ", errors.Select(e => e.ToString())));
+    }
 
     public static void Emit(Z80Emitter emitter)
     {

@@ -2012,6 +2012,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Étapes suivantes :** INPUT TYPO (saisie au clavier dans le bloc, règles d'INPUT), ACCEPT TYPO, puis la cartouche GX4000 (saisie à la manette, D184).
 - Fait : `src\CpcBasic.Core\Codegen\TypoRuntime.cs` (nouveau), `RuntimeLibrary.cs`, `Parser.cs` (ParseTypo, ParseDefTypo, BLOC dans les commandes d'écran), `CodeGenerator.cs`, `src\CpcIde\BasicColorizer.cs`, `packaging\LISEZMOI.txt`. Tests : `TypoTests.cs` réécrits (plus de bibliothèque) et BLOC. Exemple : `examples\bloc.bas`.
 
+
+## D255 : INPUT TYPO et ACCEPT TYPO (4 déc. 2026) (suite de D254 ; formes de l'utilisateur : « INPUT TYPO comme INPUT de basic locomotive », ACCEPT TYPO pour limiter la saisie ; Validé le 4 déc. 2026 : 2561 tests réussis ; examples\intypo.bas dans WinAPE, captures de l'utilisateur : prénom, âge, deux nombres, « ?Extra ignored » avec 1,2,4)
+
+- **Formes :** `INPUT TYPO [;] ["question" ; ou ,] variable [, variable...]` et `ACCEPT TYPO permis [, longueur], ["question";] variable` : mêmes règles qu'INPUT et ACCEPT (D223) ; question, « ? », réponse, « ?? », « ?Redo from start » et « ?Extra ignored » en petits caractères, au curseur de TYPO (dans le BLOC s'il y en a un, sinon au curseur graphique). Après ENTRÉE, à la ligne (dans un bloc), sauf avec « ; » juste après INPUT.
+- **Saisie :** un curseur « _ » ; une lettre s'ajoute à la fin, DEL efface la dernière, ENTRÉE finit ; ACCEPT : caractères permis et longueur. Pas de flèches ni de COPY (écart voulu : les caractères sont dessinés deux par deux). La ligne va dans le tampon d'INPUT (rt_inp_buf), lu ensuite comme pour INPUT. À chaque touche, la ligne est récrite depuis sa place de départ (SAVEPOS / RESTPOS, en suivant les rangées remontées du bloc).
+- **« ; » hors d'un bloc :** comme dans un bloc, pas d'espace en trop avec un nombre impair de lettres (D254).
+- Fait : `TypoRuntime.cs` (module TypoInput : TLINE, TACCEPT, TMORE, TEND ; SAY, NL, SAVEPOS, RESTPOS, KEEP), `Ast.cs` (InputStatement.Typo), `Parser.cs`, `CodeGenerator.cs`, `RuntimeLibrary.cs`. Tests : `TypoTests.cs` (+6). Exemple : `examples\intypo.bas`.
+- **Reste :** la cartouche GX4000 (saisie à la manette, D184).
+- **Remarque de l'essai :** des espaces tapés avant le prénom sont gardés (« Bonjour   CLAUDE AI ») : c'est le comportement actuel d'INPUT A$ dans le projet ; à comparer un jour avec le vrai BASIC.
+
 ---
 
 ## Notes de fin de session (modèle)
