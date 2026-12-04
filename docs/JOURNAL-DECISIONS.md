@@ -1959,6 +1959,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Cause :** le programme a sa propre saisie en BASIC (le message s'écrit dans l'âtre) et n'utilise pas ACCEPT ; la règle D184 n'y avait pas été reprise.
 - **Noté dans IDEES.md :** une zone d'écriture TYPO dans le compilateur (ACCEPT dans une zone choisie, règles D184), pour que les programmes n'aient plus à écrire leur propre saisie.
 
+## D249 : message clair quand le programme dépasse la mémoire du CPC (4 déc. 2026) (demande de l'utilisateur, après le « Memory full in 30 » de la carte de Noël ; Validé le 4 déc. 2026 : 2509 tests réussis)
+
+- **Avant :** la taille n'était vérifiée qu'avec MEMORY (D057, D234). Sans MEMORY, un programme qui dépassait &A67B se compilait, puis le CPC répondait « Memory full » au lancement.
+- **Maintenant (Compiler.CompileOne) :** sans MEMORY, si le programme finit après &A67B (Compiler.CpcMemoryEnd), la compilation est refusée : « ERREUR : le programme compilé est trop gros pour la mémoire du CPC. Il fait N octets (de &4000 à &FFFF), mais la place va de &4000 à &A67B, soit 26236 octets : il y a X octets de trop… » (code ProgramTooLarge, contexte « CPC »).
+- **Rangée 0 :** le message porte sur tout le programme ; il commence par « ERREUR : » (Diagnostic.Place vide), sans « rangée 0 ».
+- **Cartouche :** non concernée, elle garde sa limite (Gx4000System.MaxProgram, jusqu'à &B6FF).
+- **Tests :** MemoryD249Tests.cs (5 tests).
+
 ---
 
 ## Notes de fin de session (modèle)

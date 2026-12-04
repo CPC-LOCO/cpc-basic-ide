@@ -74,6 +74,9 @@ public static class Compiler
     /// <summary>Adresse de chargement et d'exécution du programme dans la mémoire du CPC.</summary>
     public const int LoadAddress = 0x4000;
 
+    /// <summary>D249 : dernier octet que peut occuper le programme sur le CPC (HIMEM avec la disquette).</summary>
+    public const int CpcMemoryEnd = 0xA67B;
+
     /// <param name="programName">Nom des fichiers sur la disquette, 8 caractères au plus.</param>
     /// <param name="options">Réglages choisis dans l'éditeur : machine, variables sans signe (D066).</param>
     public static CompileResult CompileToDisk(string source, string programName, CompilerOptions? options = null) =>
@@ -483,6 +486,15 @@ public static class Compiler
             var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, generated.MemoryLine,
                                           $"{lastAddress:X4}|{generated.MemoryLimit:X4}");
             return (Diagnostic.WithBasicLines([tooLarge], source), generated.Code, generated.Modules, null);   // D234
+        }
+
+        // D249 : sans MEMORY, le programme doit finir au plus tard à &A67B (au-dessus : la mémoire du système). Avant, il se
+        // compilait, puis le CPC répondait « Memory full » au lancement (carte de Noël, 4 déc. 2026). La cartouche a sa
+        // propre limite (Gx4000System.MaxProgram).
+        if (generated.MemoryLimit < 0 && !options.Cartridge && lastAddress > CpcMemoryEnd)
+        {
+            var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, 0, $"{lastAddress:X4}|{CpcMemoryEnd:X4}", "CPC");
+            return ([tooLarge], generated.Code, generated.Modules, null);
         }
         return ([], generated.Code, generated.Modules, analysis.Program);
     }

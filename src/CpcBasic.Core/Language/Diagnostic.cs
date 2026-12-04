@@ -142,9 +142,10 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
     /// quand la rangée de l'éditeur a un numéro BASIC, sinon « ERREUR rangée 7 : » ; dans un autre fichier :
     /// « ERREUR dans PARTIE2.BAS, ligne 70 (rangée 7) : ».
     /// </summary>
-    public string Message => $"ERREUR {(File is null ? "" : $"dans {File}, ")}{Place} : {Body}{(Fix is null ? "" : $" EXEMPLE : {Fix}")}";
+    public string Message => $"ERREUR{(File is null ? "" : $" dans {File}")}{(File is not null && Place.Length > 0 ? "," : "")}{(Place.Length == 0 ? "" : $" {Place}")} : {Body}{(Fix is null ? "" : $" EXEMPLE : {Fix}")}";
 
-    string Place => BasicLine is int number ? $"ligne {number} (rangée {Line})" : $"rangée {Line}";
+    /// <summary>D249 : rangée 0 : le message porte sur tout le programme (« ERREUR : »).</summary>
+    string Place => BasicLine is int number ? $"ligne {number} (rangée {Line})" : Line > 0 ? $"rangée {Line}" : "";
 
     /// <summary>Les messages avec le numéro BASIC de leur rangée, pris dans le texte du programme (D234).</summary>
     public static List<Diagnostic> WithBasicLines(IEnumerable<Diagnostic> diagnostics, string source)
@@ -260,6 +261,7 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
                 "ON BREAK" => $"ON BREAK attend CONT, STOP, ou GOSUB puis un numéro de ligne (exemple : ON BREAK GOSUB 100).{Why}",
                 _ => $"{Context} attend GOSUB puis un numéro de ligne (exemple : {Context} 50 GOSUB 100).{Why}"
             },
+        DiagnosticCode.ProgramTooLarge when Context == "CPC" => TooLargeForCpc(),
         DiagnosticCode.ProgramTooLarge =>
             $"MEMORY : le programme compilé occupe de &4000 à &{Argument.Split('|')[0]}, ce qui dépasse la limite &{Argument.Split('|')[1]} demandée. Mettez une limite plus haute, ou raccourcissez le programme.",
         DiagnosticCode.UnknownCharacter =>
@@ -375,6 +377,21 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
             "OPTION EXPLICIT se met une seule fois, tout au début du programme (avant toute autre instruction, sauf REM).",
         _ => $"problème inconnu ({Code})."
     };
+
+    /// <summary>
+    /// D249 : le programme dépasse la mémoire du CPC (&amp;A67B). Le compte d'octets en trop aide à savoir combien
+    /// raccourcir.
+    /// </summary>
+    string TooLargeForCpc()
+    {
+        string[] parts = Argument.Split('|');
+        int last = Convert.ToInt32(parts[0], 16), limit = Convert.ToInt32(parts[1], 16);
+        int size = last - 0x4000 + 1, room = limit - 0x4000 + 1;
+        return $"le programme compilé est trop gros pour la mémoire du CPC. Il fait {size} octets (de &4000 à &{parts[0]}), " +
+               $"mais la place va de &4000 à &{parts[1]}, soit {room} octets : il y a {size - room} octets de trop. " +
+               "Sur le CPC, il répondrait « Memory full ». Raccourcissez le programme : des lignes, des textes ou des tableaux " +
+               "en moins, ou une commande en moins (chaque sorte de commande ajoute sa routine).";
+    }
 
     /// <summary>Le mot qui referme un bloc (D237).</summary>
     static string CloserOf(string opener) => opener switch
