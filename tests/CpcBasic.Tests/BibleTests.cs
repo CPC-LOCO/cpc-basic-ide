@@ -8,7 +8,9 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using CpcBasic.Core;
 using CpcBasic.Core.Language;
+using CpcBasic.Core.Libraries;
 using Xunit;
 
 namespace CpcBasic.Tests;
@@ -18,16 +20,21 @@ namespace CpcBasic.Tests;
 /// </summary>
 public class BibleTests
 {
-    static string BibleFolder()
+    static string ProjectFolder(params string[] parts)
     {
         for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            string candidate = Path.Combine(folder.FullName, "docs", "bible");
+            string candidate = Path.Combine(new[] { folder.FullName }.Concat(parts).ToArray());
             if (Directory.Exists(candidate))
                 return candidate;
         }
-        throw new DirectoryNotFoundException("dossier docs\\bible introuvable");
+        throw new DirectoryNotFoundException(string.Join("\\", parts) + " introuvable");
     }
+
+    static string BibleFolder() => ProjectFolder("docs", "bible");
+
+    // les commandes des bibliothèques du projet (STAR...) font partie de la bible
+    static readonly CompilerOptions Options = new(Libraries: LibraryCatalog.Load(ProjectFolder("bibliotheques"), null));
 
     public static IEnumerable<object[]> Examples()
     {
@@ -44,7 +51,7 @@ public class BibleTests
     [MemberData(nameof(Examples))]
     public void Chaque_exemple_de_la_bible_se_compile(string page, int number, string source)
     {
-        AnalysisResult analysis = BasicAnalyzer.Analyze(source);
+        AnalysisResult analysis = BasicAnalyzer.Analyze(source, Options);
         Assert.False(analysis.HasErrors,
                      $"{page}, exemple {number} : " + string.Join(" / ", analysis.Diagnostics.Select(d => d.Message)));
     }

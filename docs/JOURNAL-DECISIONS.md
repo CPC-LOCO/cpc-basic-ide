@@ -2031,6 +2031,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Fait : `TypoRuntime.cs`, `Gx4000System.cs` (DESSINE de la molette), `CodeGenerator.cs`, `RuntimeLibrary.cs`. Tests : `TypoTests.cs` (+2). Exemple : `examples\gxtypo.bas`.
 - **La zone d'écriture TYPO est terminée** (D254 à D256) : BLOC, TYPO comme PRINT, INPUT TYPO, ACCEPT TYPO, sur CPC et sur la cartouche.
 
+
+## D257 : la bible, page modèle et premier chapitre (4 déc. 2026) (le plus gros chantier selon l'utilisateur ; Markdown décidé en D006 ; page modèle BOX lue sur GitHub : « c'est parfait comme ça »)
+
+- **Dossier :** `docs\bible`, une page par commande ou par famille (PLOT et PLOTR ensemble...), nom du fichier = le mot (`BOX.md`) ; `LISEZMOI.md` explique le dossier. Lecture conseillée : sur GitHub, qui met les pages en forme (le Bloc-notes montre les signes du Markdown).
+- **Modèle (BOX.md) :** rôle, écriture exacte, tableau des valeurs, coordonnées, ce qu'il faut savoir, un exemple complet (barre d'espace, retour au début), ce que l'on doit voir, cartouche GX4000, erreurs possibles avec le vrai message du compilateur, voir aussi ; ★ pour les ajouts du projet.
+- **Vérification (D006) :** `tests\CpcBasic.Tests\BibleTests.cs` compile chaque bloc ```basic de la bible (avec les bibliothèques du projet, pour STAR).
+- **Chapitre « Dessin » écrit :** PLOT, DRAW, MOVE, ORIGIN, XPOS, TEST, CLG, GRAPHICS (PEN et PAPER), MASK, FILL, FRAME, BOX, CIRCLE, ELLIPSE, PAINT, STAR, DEFSPR, SPRITE, COLLIDE.
+- **Suite :** les autres chapitres de `docs\LISTE-DES-COMMANDES.md` ; puis l'aide dans l'éditeur (une touche sur un mot ouvre sa page) ; puis HTML et PDF. Licence de la bible (CC BY-SA 4.0 proposée en D014) : à confirmer avant publication.
+
 ---
 
 ## Notes de fin de session (modèle)
