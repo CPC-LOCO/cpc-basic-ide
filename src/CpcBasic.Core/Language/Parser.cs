@@ -628,7 +628,7 @@ public static class Parser
     // D238 : exemple corrigé pour un élément pas attendu (pos) : un signe est ajouté juste avant lui (« INK 1,2 3 » ->
     // « INK 1,2,3 », « CLS PRINT 5 » -> « CLS:PRINT 5 ») ; l'instruction ainsi corrigée est relue à part, et l'exemple
     // n'est donné que si elle passe sans aucune erreur. null : pas d'exemple sûr.
-    static string? FixByInsertion(IReadOnlyList<Token> tokens, int pos, (TokenKind Kind, string Text)[] signs)
+    static FixInfo? FixByInsertion(IReadOnlyList<Token> tokens, int pos, (TokenKind Kind, string Text)[] signs)
     {
         int line = tokens[pos].Line;
         int first = pos - 1;
@@ -658,7 +658,7 @@ public static class Parser
             candidate.Add(new Token(TokenKind.EndOfLine, "", line, 0));
             candidate.Add(new Token(TokenKind.EndOfFile, "", line, 0));
             if (ParsesCleanly(candidate))
-                return Render(candidate.Take(count));
+                return new FixInfo(Render(candidate.Take(count)), text, tokens[pos].Column);   // correcteur : signe et colonne
         }
         return null;
     }
@@ -768,7 +768,7 @@ public static class Parser
             if (!IsLineEnd(tokens[pos]))
             {
                 diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]),
-                                               StatementName(tokens, pos)) { Fix = FixByInsertion(tokens, pos, CommaFirst) });
+                                               StatementName(tokens, pos)).WithFix(FixByInsertion(tokens, pos, CommaFirst)));
                 pos = SkipToStatementEnd(tokens, pos);
                 if (tokens[pos].Kind == TokenKind.Colon)
                     pos++;
@@ -1671,8 +1671,7 @@ public static class Parser
             }
             else
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "INPUT texte")
-                                { Fix = FixByInsertion(tokens, pos, SemicolonFirst) });
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "INPUT texte").WithFix(FixByInsertion(tokens, pos, SemicolonFirst)));
                 return SkipToStatementEnd(tokens, pos);
             }
         }
@@ -1810,8 +1809,7 @@ public static class Parser
             pos++;
             if (tokens[pos].Kind is not (TokenKind.Semicolon or TokenKind.Comma))
             {
-                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "LINE INPUT texte")
-                                { Fix = FixByInsertion(tokens, pos, SemicolonFirst) });
+                diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]), "LINE INPUT texte").WithFix(FixByInsertion(tokens, pos, SemicolonFirst)));
                 return SkipToStatementEnd(tokens, pos);
             }
             question = tokens[pos].Kind == TokenKind.Semicolon;
@@ -2747,7 +2745,10 @@ public static class Parser
             || (name.Text == "ORIGIN" && arguments.Count is > 2 and < 6)    // ORIGIN : 2 ou 6 valeurs (D104)
             || (name.Text == "SPRITE" && arguments.Count == 2))             // SPRITE : 1 ou 3 valeurs (D198)
         {
-            diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, name.Line, info.Signature));
+            // D252 : arrêt sur un élément sans virgule devant (« INK 0 1 ») : exemple corrigé si une virgule suffit
+            FixInfo? fix = arguments.Count < info.Min.Length && !IsStatementEnd(tokens[pos]) && !IsElse(tokens[pos])
+                ? FixByInsertion(tokens, pos, CommaFirst) : null;
+            diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, name.Line, info.Signature).WithFix(fix));
             return SkipToStatementEnd(tokens, pos);
         }
 
@@ -3740,7 +3741,7 @@ public static class Parser
             if (!IsLineEnd(tokens[pos]) && !IsElse(tokens[pos]))
             {
                 diagnostics.Add(new Diagnostic(DiagnosticCode.UnexpectedToken, tokens[pos].Line, Shown(tokens[pos]),
-                                               StatementName(tokens, pos)) { Fix = FixByInsertion(tokens, pos, CommaFirst) });
+                                               StatementName(tokens, pos)).WithFix(FixByInsertion(tokens, pos, CommaFirst)));
                 pos = SkipToStatementEnd(tokens, pos);
                 if (tokens[pos].Kind == TokenKind.Colon)
                     pos++;

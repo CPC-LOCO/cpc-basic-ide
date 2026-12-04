@@ -10,7 +10,7 @@ Une idée par ligne, avec la date. Quand une idée est décidée, elle passe dan
 
 ### Messages d'erreur (suites de D042)
 - **Fait (D240)** — Option dans un menu : trier les messages par ordre de rangée (idée de l'utilisateur, 1er déc. 2026 ; aujourd'hui les erreurs de blocs viennent après les autres).
-- Correcteur ligne par ligne dans un menu (idée de l'utilisateur, 1er déc. 2026, pour plus tard) : pour chaque erreur, une petite fenêtre montre la ligne actuelle et, en dessous, la ligne de remplacement, avec les boutons ACCEPTER et PASSER. Base prête : la correction sûre de D238 (Diagnostic.Fix).
+- **Fait (D252 : menu Compiler, Ctrl+E)** — Correcteur ligne par ligne dans un menu (idée de l'utilisateur, 1er déc. 2026, pour plus tard) : pour chaque erreur, une petite fenêtre montre la ligne actuelle et, en dessous, la ligne de remplacement, avec les boutons ACCEPTER et PASSER. Base prête : la correction sûre de D238 (Diagnostic.Fix).
 - **Remplacé (D237 : le guillemet de fin peut manquer, comme dans le vrai BASIC ; plus de message)** — Nommer la commande dans le message du guillemet manquant (erreur trouvée dans le lexer).
 - **Fait pour UnexpectedToken et BlocksNotNested (D237), avec « EXEMPLE : » quand une correction est sûre (D238) ; reste possible pour d'autres messages** — Étendre l'aide « telle commande attend... » aux autres messages (UnexpectedToken, BlocksNotNested...).
 - Passer les messages dans les fichiers de langue (français, anglais, espagnol).

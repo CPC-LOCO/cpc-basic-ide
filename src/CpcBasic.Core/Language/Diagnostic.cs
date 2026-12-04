@@ -128,6 +128,19 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
     /// </summary>
     public string? Fix { get; init; }
 
+    /// <summary>
+    /// Correcteur ligne par ligne (D252) : la correction de Fix, vue comme un signe (FixInsert : « , », « ; » ou « : ») à
+    /// ajouter dans la rangée juste avant la colonne FixColumn (à partir de 1) ; null quand il n'y a pas de correction sûre.
+    /// </summary>
+    public int? FixColumn { get; init; }
+
+    /// <summary>D252 : le signe à ajouter à la colonne FixColumn.</summary>
+    public string? FixInsert { get; init; }
+
+    /// <summary>D238, D252 : le message avec sa correction sûre (rien ne change si fix est null).</summary>
+    public Diagnostic WithFix(FixInfo? fix) =>
+        fix is FixInfo f ? this with { Fix = f.Text, FixColumn = f.Column, FixInsert = f.Insert } : this;
+
     /// <summary>D237 : une autre rangée dont parle le message (le bloc encore ouvert), ou null.</summary>
     public int? RelatedLine { get; init; }
 
@@ -406,3 +419,9 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
 
     public override string ToString() => Message;
 }
+
+/// <summary>
+/// D238, D252 : une correction sûre : l'instruction corrigée (Text, pour « EXEMPLE : ») et le signe (Insert) ajouté
+/// juste avant la colonne Column (à partir de 1) de la rangée.
+/// </summary>
+public readonly record struct FixInfo(string Text, string Insert, int Column);

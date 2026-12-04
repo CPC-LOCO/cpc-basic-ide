@@ -1982,6 +1982,17 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Paquet construit (4 déc. 2026) :** `release\CpcBasic-0.10.0-win-x64.zip`, SHA256 50853f80f582d8101eb69990a1746a3bdbe9dae2eed31255c847c0bf984ce54e ; contenu vérifié : 372 fichiers, 135 exemples, bibliothèques GRAPHIQUE et TEXTE, LISEZMOI en version 0.10.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
 - **Publiée (4 déc. 2026) :** pre-release GitHub v0.10.0, « CPC BASIC IDE 0.10.0 (version de test) », commit fee6e0a ; la somme de contrôle affichée par GitHub est la même.
 
+## D252 : correcteur ligne par ligne (4 déc. 2026) (idée de l'utilisateur du 1er déc. 2026, notée dans IDEES.md ; forme proposée et acceptée : « le 1 » ; Validé le 4 déc. 2026 : 2531 tests réussis, éditeur compilé sans erreur, examples\corrige.bas : 7 corrections acceptées, bilan et erreur de la ligne 90 restante, captures de l'utilisateur : « c'est mieux comme ça »)
+
+- **Menu Compiler :** « Corriger les erreurs une par une... », **Ctrl+E** (pas F12 : il ouvre les outils d'Avalonia dans la version Debug). Ajouté à l'aide F1.
+- **Fenêtre :** le message de l'erreur, « Ligne actuelle », « Ligne de remplacement », puis le changement dit en mots (« Ajout d'une virgule juste avant « 3 ». ») ; boutons **ACCEPTER** (A ou Entrée), **PASSER** (P), **FERMER** (Échap ou la croix). Texte de la taille de l'éditeur (18 points au moins), contraste élevé suivi ; couleurs des boutons données pour tous leurs états (sinon, en contraste élevé, texte noir sur fond noir : boutons invisibles, vu à l'essai).
+- **Ce qui est proposé :** seulement les erreurs du programme ouvert qui ont une correction sûre (D238, « EXEMPLE : »), rangée par rangée, de gauche à droite. Seul le signe est ajouté, à la place des espaces qui le précèdent (« INK 0 1 » -> « INK 0,1 », « MODE 1 BORDER 1 » -> « MODE 1:BORDER 1 ») ; le reste de la ligne ne change pas. Le curseur de l'éditeur va sur l'erreur.
+- **Après chaque ACCEPTER :** le programme est relu (une ligne corrigée peut montrer une autre erreur). PASSER : la correction n'est plus proposée tant que la rangée ne change pas. Ctrl+Z annule une correction.
+- **À la fin :** bilan en tête des messages (« Correcteur : 7 ligne(s) corrigée(s), 0 passée(s). »), puis la vérification (Maj+F5) montre les erreurs qui restent.
+- **Erreurs sans correction sûre** (parenthèse oubliée : plusieurs places possibles, résultats différents) : laissées à corriger à la main (choix de l'utilisateur : « c'est la logique même »).
+- **Compilateur, en plus de D238 :** une virgule oubliée dans une commande d'écran ou de dessin (« INK 0 1 », « LOCATE 5 3 », « BOX 10 20,30,40 ») donne aussi « EXEMPLE : » (avant : seulement « le nombre de valeurs est incorrect »), trouvé grâce à un test.
+- Fait : `src\CpcBasic.Core\Editing\LineCorrector.cs` (nouveau), `Diagnostic.cs` (FixColumn, FixInsert, WithFix, FixInfo), `Parser.cs` (FixByInsertion rend aussi le signe et la colonne ; ParseScreenCommand), `src\CpcIde\CorrectorWindow.cs` (nouveau), `MainWindow.axaml` et `MainWindow.axaml.cs` (RunCorrectorAsync, Verify avec bilan). Tests : `LineCorrectorTests.cs`. Exemple : `examples\corrige.bas`.
+
 ---
 
 ## Notes de fin de session (modèle)

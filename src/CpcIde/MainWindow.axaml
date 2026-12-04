@@ -89,6 +89,7 @@
                 <MenuItem Header="_Vérifier sans enregistrer" InputGesture="Shift+F5" Click="OnVerifyClick" />
                 <MenuItem Header="Cartouche _GX4000" InputGesture="Ctrl+F5" Click="OnCartridgeClick" />
                 <MenuItem Header="_Liste des variables" InputGesture="F4" Click="OnVariablesClick" />
+                <MenuItem Header="Corriger les _erreurs une par une..." InputGesture="Ctrl+E" Click="OnCorrectorClick" />
             </MenuItem>
             <MenuItem Header="_Assembleur">
                 <MenuItem Header="_Nouveau programme assembleur" Click="OnAsmNewClick" />

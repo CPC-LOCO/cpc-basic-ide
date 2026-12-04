@@ -275,6 +275,7 @@ public partial class MainWindow : Window
     }
     async void OnCompileClick(object? sender, RoutedEventArgs e) => await CompileAsync();
     void OnVerifyClick(object? sender, RoutedEventArgs e) => Verify();
+    async void OnCorrectorClick(object? sender, RoutedEventArgs e) => await RunCorrectorAsync();
     async void OnCartridgeClick(object? sender, RoutedEventArgs e) => await CompileCartridgeAsync();
     void OnSmallerClick(object? sender, RoutedEventArgs e) => ChangeFontSize(-2);
     void OnBiggerClick(object? sender, RoutedEventArgs e) => ChangeFontSize(+2);
@@ -416,6 +417,7 @@ public partial class MainWindow : Window
             new MessageItem("Ctrl+N : nouveau programme.   Ctrl+O : ouvrir un programme (ou glisser le fichier sur la fenêtre).   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
             new MessageItem("F5 : compiler.   F4 : liste des variables.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
             new MessageItem("Maj+F5 : vérifier sans enregistrer (rien n'est écrit : ni le programme, ni la disquette).", 0),
+            new MessageItem("Ctrl+E : corriger les erreurs une par une (ACCEPTER, PASSER ou FERMER ; Ctrl+Z annule une correction).", 0),
             new MessageItem("Ctrl+F5 : cartouche GX4000 (NOM.cpr, pour la console GX4000 et les CPC Plus).", 0),
             new MessageItem("F6 : passer de l'éditeur aux messages, et inversement.   Entrée sur un message d'erreur : aller à la ligne.", 0),
             new MessageItem("F7 : version du CPC, française (AZERTY, é è à ç ù) ou anglaise (QWERTY).", 0),
@@ -637,6 +639,11 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             ToggleTextOnDisk();
+        }
+        else if (e.Key == Key.E && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            await RunCorrectorAsync();            // D252
         }
     }
 
@@ -1422,7 +1429,7 @@ public partial class MainWindow : Window
 
     // Maj+F5 (D134, idée de l'utilisateur) : compile en mémoire, comme F5, sans enregistrer le programme ni écrire de
     // disquette ; l'étoile du titre reste si le programme n'est pas enregistré
-    void Verify()
+    void Verify(string? summary = null)
     {
         string name = currentPath is null ? "VERIF" : Path.GetFileNameWithoutExtension(currentPath).ToUpperInvariant();
         if (name.Length is 0 or > 8)
@@ -1458,16 +1465,69 @@ public partial class MainWindow : Window
         {
             var items = Ordered(result.Diagnostics).Select(d => new MessageItem(d.Message, d.File is null ? d.Line : 0, MessageKind.Error)).ToList();
             items.Add(new MessageItem($"{result.Diagnostics.Count} erreur(s). Rien n'a été enregistré.", 0));
+            if (summary is not null)
+                items.Insert(0, new MessageItem(summary, 0));      // D252 : bilan du correcteur en premier
             items.AddRange(LibraryProblems());
             ShowMessages(items);
             return;
         }
         ShowMessages(new[]
         {
+            new MessageItem(summary ?? "", 0),
             new MessageItem($"Vérification réussie : aucune erreur. Programme Z80 : {result.BinarySize} octets. Rien n'a été enregistré.", 0, MessageKind.Success),
             new MessageItem(modified ? "Le programme n'est pas encore enregistré (étoile dans le titre) : Ctrl+S ou F5 pour l'enregistrer."
                                      : "F5 pour créer la disquette.", 0)
-        });
+        }.Where(m => m.Text.Length > 0));
+    }
+
+    // ---------- Correcteur ligne par ligne (D252) ----------
+
+    // Ctrl+E (pas F12 : il ouvre les outils d'Avalonia dans la version Debug) : pour chaque erreur qui a une correction sûre (D238), une petite fenêtre montre la ligne actuelle et la ligne de
+    // remplacement : ACCEPTER, PASSER ou FERMER. Après chaque ACCEPTER, le programme est relu (une ligne corrigée peut
+    // montrer une autre erreur). À la fin : bilan, puis la vérification (Maj+F5) montre ce qui reste.
+    async Task RunCorrectorAsync()
+    {
+        UseLibraries(LibraryFolders.Load());
+        var options = new CompilerOptions(TargetMachine.AllCpc, realByDefault, breakKey, settings.CpcVersion, settings.DebugMode,
+                                          settings.PreferSize, libraries, settings.WithLoader);
+        var skipped = new HashSet<string>();
+        int accepted = 0;
+        bool closed = false;
+        while (true)
+        {
+            var found = LineCorrector.Find(Editor.Text, CpcBasic.Core.Language.BasicAnalyzer.Analyze(Editor.Text, options).Diagnostics);
+            LineCorrection? next = LineCorrector.Next(found, skipped);
+            if (next is null)
+                break;
+            int row = Math.Min(next.Row, Editor.Document.LineCount);
+            Editor.TextArea.Caret.Position = new TextViewPosition(row, next.Column);
+            Editor.ScrollToLine(row);
+            CorrectorChoice choice = await new CorrectorWindow(next, accepted + skipped.Count + 1,
+                                                               Math.Max(18, settings.FontSize), settings.HighContrast)
+                                         .ShowDialog<CorrectorChoice>(this);
+            if (choice == CorrectorChoice.Accept)
+            {
+                AvaloniaEdit.Document.DocumentLine line = Editor.Document.GetLineByNumber(row);
+                if (Editor.Document.GetText(line) != next.Current)
+                    break;                                   // la rangée a changé : on arrête sans rien toucher
+                Editor.Document.Replace(line.Offset + next.Start - 1, next.Column - next.Start, next.Insert);
+                accepted++;
+            }
+            else if (choice == CorrectorChoice.Skip)
+                skipped.Add(next.Key);
+            else
+            {
+                closed = true;
+                break;
+            }
+        }
+
+        string summary = accepted + skipped.Count == 0 && !closed
+            ? "Correcteur : aucune correction sûre à proposer."
+            : $"Correcteur : {accepted} ligne(s) corrigée(s), {skipped.Count} passée(s){(closed ? ", arrêté avec FERMER" : "")}."
+              + (accepted > 0 ? " Ctrl+Z annule une correction." : "");
+        Verify(summary);
+        Editor.TextArea.Focus();
     }
 
     // ---------- Bibliothèques (D149) ----------
