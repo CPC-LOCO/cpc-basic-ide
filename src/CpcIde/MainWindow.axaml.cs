@@ -81,6 +81,9 @@ public partial class MainWindow : Window
     bool closeConfirmed;   // vrai quand on a déjà demandé quoi faire des modifications avant de fermer
     bool realByDefault;    // ce programme : variables sans signe à virgule, comme le Locomotive (D066)
     bool breakKey = true;  // ce programme : touche ESC comme le vrai BASIC (pause, « Break in N ») (D083)
+    string? diskPath;      // D250 : fichier lu ou écrit en dernier, et sa date à ce moment-là
+    DateTime diskTime;
+    bool checkingDisk;     // D250 : une question sur le fichier changé est déjà posée
 
     public MainWindow()
     {
@@ -157,6 +160,9 @@ public partial class MainWindow : Window
 
         // D227 : un fichier .bas glissé sur la fenêtre est ouvert (même question qu'Ouvrir s'il y a des changements)
         AddHandler(DragDrop.DragOverEvent, OnDragOver, handledEventsToo: true);
+
+        // D250 : en revenant dans l'éditeur, on regarde si le fichier a été changé par un autre programme
+        Activated += async (_, _) => await CheckDiskAsync();
         AddHandler(DragDrop.DropEvent, OnDrop, handledEventsToo: true);
 
         // Au démarrage, le curseur est dans l'éditeur : on peut taper tout de suite.
@@ -1009,6 +1015,7 @@ public partial class MainWindow : Window
             string text = CharacterSet.ConvertProgram(await File.ReadAllTextAsync(path), settings.CpcVersion, settings.CpcVersion);
             SetText(text);
             currentPath = path;
+            RememberDisk(path);
             realByDefault = settings.IsRealByDefault(path);   // réglage mémorisé pour ce programme (D066)
             breakKey = !settings.IsBreakIgnored(path);        // D083
             UpdateOptionButtons();
@@ -1051,9 +1058,14 @@ public partial class MainWindow : Window
             }
         }
 
+        // D250 : le fichier a été changé par un autre programme depuis qu'on l'a lu : on ne l'écrase pas sans le dire
+        if (await CheckDiskAsync() == DiskCheck.Reloaded)
+            return true;            // l'éditeur montre maintenant le fichier du disque : rien à écrire
+
         try
         {
             await File.WriteAllTextAsync(currentPath, Editor.Text);
+            RememberDisk(currentPath);
             savedText = Editor.Text;
             modified = false;
             UpdateTitle();
@@ -1063,6 +1075,59 @@ public partial class MainWindow : Window
         {
             ShowError($"Impossible d'enregistrer le fichier : {ex.Message}");
             return false;
+        }
+    }
+
+    // ---------- D250 : fichier changé sur le disque par un autre programme ----------
+    // Exemple (4 déc. 2026) : noel.bas réécrit par Claude pendant qu'il était ouvert ; F5 enregistrait l'ancien texte de
+    // l'éditeur par-dessus. Maintenant : sans changement dans l'éditeur, le fichier est rechargé tout seul ; avec des
+    // changements, on demande lequel garder.
+
+    enum DiskCheck { Unchanged, Reloaded, Kept }
+
+    void RememberDisk(string path)
+    {
+        diskPath = path;
+        diskTime = File.GetLastWriteTimeUtc(path);
+    }
+
+    async Task<DiskCheck> CheckDiskAsync()
+    {
+        if (checkingDisk || currentPath is null || currentPath != diskPath || !File.Exists(currentPath))
+            return DiskCheck.Unchanged;
+        DateTime now;
+        try { now = File.GetLastWriteTimeUtc(currentPath); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return DiskCheck.Unchanged; }
+        if (now == diskTime)
+            return DiskCheck.Unchanged;
+
+        checkingDisk = true;
+        try
+        {
+            string name = Path.GetFileName(currentPath);
+            bool reload = !modified || await new ConfirmDialog("Fichier changé sur le disque",
+                $"Le fichier {name} a été changé par un autre programme depuis que vous l'avez ouvert, et vous l'avez aussi " +
+                "modifié ici. Recharger le fichier du disque (vos changements ici seront perdus), ou garder votre texte " +
+                "(il remplacera le fichier au prochain enregistrement) ?",
+                "Recharger le fichier", "Garder mon texte").ShowDialog<bool>(this);
+            if (!reload)
+            {
+                diskTime = now;     // choix fait : on ne redemande pas pour cette version du fichier
+                ShowMessage($"Vous gardez votre texte : il remplacera {name} au prochain enregistrement.");
+                return DiskCheck.Kept;
+            }
+
+            int caretLine = Editor.TextArea.Caret.Line;
+            await OpenPathAsync(currentPath);
+            Editor.TextArea.ClearSelection();     // rien de surligné après le rechargement
+            Editor.TextArea.Caret.Line = Math.Min(caretLine, Editor.Document.LineCount);
+            Editor.TextArea.Caret.BringCaretToView();
+            ShowMessage($"Le fichier {name} a été changé par un autre programme : il a été rechargé.");
+            return DiskCheck.Reloaded;
+        }
+        finally
+        {
+            checkingDisk = false;
         }
     }
 

@@ -1967,6 +1967,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Cartouche :** non concernée, elle garde sa limite (Gx4000System.MaxProgram, jusqu'à &B6FF).
 - **Tests :** MemoryD249Tests.cs (5 tests).
 
+## D250 : l'éditeur remarque un fichier changé sur le disque (4 déc. 2026) (noté le 4 déc. 2026 : noel.bas réécrit par Claude pendant qu'il était ouvert, F5 enregistrait l'ancien texte par-dessus ; Validé le 4 déc. 2026 : éditeur compilé sans erreur, essais avec essais\recharge.bas et le Bloc-notes, captures de l'utilisateur)
+
+- **Date retenue :** à l'ouverture et à chaque enregistrement (MainWindow.RememberDisk).
+- **Vérifiée :** quand on revient dans la fenêtre de l'éditeur, et juste avant d'enregistrer (Ctrl+S, F5, Ctrl+F5).
+- **Sans changement dans l'éditeur :** le fichier est rechargé tout seul, curseur à la même rangée, message « Le fichier X a été changé par un autre programme : il a été rechargé. »
+- **Avec des changements :** question « Recharger le fichier » / « Garder mon texte » (choix par défaut : garder, comme les autres questions, D118). Garder : le texte de l'éditeur remplacera le fichier au prochain enregistrement, sans redemander.
+- **F5 après un rechargement :** compile la version du disque (rien n'est réécrit).
+
 ---
 
 ## Notes de fin de session (modèle)
