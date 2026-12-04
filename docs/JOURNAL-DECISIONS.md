@@ -1980,7 +1980,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Contenu :** SCROLL (D232), OPTION EXPLICIT et DECLARE (D233), messages « ligne 70 (rangée 7) » (D234), calculs entiers plus rapides (D235), limites des commandes d'écran (D236), texte sans guillemet de fin et messages qui nomment le bloc ouvert (D237), « EXEMPLE : » (D238), dossier dans le titre (D239), ordre des messages (D240), entiers longs LONG (D241 à D245), carte de Noël noel.bas (D246 à D248), programme trop gros refusé (D249), fichier changé sur le disque rechargé (D250) ; notes dans `docs\RELEASE-NOTES-0.10.0.md`.
 - **Fichiers :** version 0.10.0 dans `Directory.Build.props` et `packaging\build-release.cmd` ; `packaging\LISEZMOI.txt` (menu Options et rechargement au point 2 ; « Nouveau dans la 0.10.0 » et ajouts du projet au point 5) ; README (français et anglais, plus de 2500 tests) ; `.github\TESTEURS.md`.
 - **Paquet construit (4 déc. 2026) :** `release\CpcBasic-0.10.0-win-x64.zip`, SHA256 50853f80f582d8101eb69990a1746a3bdbe9dae2eed31255c847c0bf984ce54e ; contenu vérifié : 372 fichiers, 135 exemples, bibliothèques GRAPHIQUE et TEXTE, LISEZMOI en version 0.10.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
-- **Reste :** essai du paquet par l'utilisateur, puis pre-release GitHub v0.10.0.
+- **Publiée (4 déc. 2026) :** pre-release GitHub v0.10.0, « CPC BASIC IDE 0.10.0 (version de test) », commit fee6e0a ; la somme de contrôle affichée par GitHub est la même.
 
 ---
 
