@@ -1,5 +1,5 @@
-CPC BASIC IDE - version 0.9.0 (version de test)
-================================================
+CPC BASIC IDE - version 0.10.0 (version de test)
+=================================================
 
 Un editeur colore et un compilateur pour un BASIC evolue, derive du
 Locomotive BASIC, qui cree des programmes en langage machine pour
@@ -36,11 +36,14 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
             numero de ligne, puis "Ajouter au programme" (nouveau dans la
             0.9.0)
   Options   reglages F8, F9, F11, chargeur BASIC, lignes longues,
+            messages d'erreur dans l'ordre des rangees (0.10.0),
             contraste eleve (Ctrl+H),
             taille du texte (Ctrl et +, Ctrl et -, Ctrl et 0)
   Aide      Raccourcis clavier (F1), Planche des caracteres (un clic
             ecrit CHR$(n)), Planche des couleurs (les 27 encres), A propos
 Un fichier .bas glisse sur la fenetre est ouvert.
+Si le programme ouvert est change par un autre logiciel, l'editeur le
+recharge (ou demande quoi faire si vous l'avez aussi modifie) (0.10.0).
 
 Panneau des messages, en bas : les erreurs ont un X rouge, une compilation
 reussie un V vert. F6 passe de l'editeur aux messages ; Entree ou un clic
@@ -135,11 +138,30 @@ ranger des POKE, des donnees (LOAD"DONNEES",&1000) ou des routines en
 assembleur. De &3000 a &3FFF : libre aussi, sauf si le programme utilise
 les fichiers (OPENIN, OPENOUT) ou RUN"nom". Sous &0400 : reserve au CPC.
 
-Ajouts du projet : BYTE, DO ... LOOP, REPEAT ... UNTIL, EXIT, CONTINUE,
+Ajouts du projet : BYTE, LONG, OPTION EXPLICIT et DECLARE, SCROLL, DO ... LOOP, REPEAT ... UNTIL, EXIT, CONTINUE,
 IF ... END IF sur plusieurs lignes, SELECT CASE, BOX, PAINT, CLAMP,
 RANDOM, HIBYTE, LOBYTE, CIRCLE, ELLIPSE, ISIN, ICOS, DEBUG, les sprites
 (DEFSPR, SPRITE, COLLIDE), les effets sonores (ci-dessous), et STAR
 (bibliotheque GRAPHIQUE, voir le point 6).
+
+Nouveau dans la 0.10.0 :
+  LONG A, B                entiers longs, de -2147483648 a 2147483647
+                           (+ - * \ / MOD ABS SGN, tableaux, FOR, READ,
+                           INPUT, STR$, aussi sur cartouche)
+  SCROLL x,y,largeur,hauteur,dx,dy [,boucle]
+                           fait defiler une zone de l'ecran
+  OPTION EXPLICIT          toute variable doit etre declaree (DECLARE A,
+                           B$) : une faute de frappe dans un nom est
+                           signalee au lieu de creer une autre variable
+  Texte sans guillemet de fin accepte, comme le vrai BASIC.
+  Limites de MODE, PEN, PAPER, INK, BORDER et LOCATE comme le vrai BASIC
+  (couleurs 0 a 31 ; valeur calculee fausse : Improper argument).
+  Calculs entiers plus rapides avec un nombre ecrit en clair (A*8, A\4).
+  Messages d'erreur plus clairs : "ERREUR ligne 70 (rangee 7)", le bloc
+  reste ouvert est nomme, et souvent un "EXEMPLE :" avec la ligne
+  corrigee. Un programme trop gros pour la memoire du CPC est refuse a la
+  compilation, avec le nombre d'octets en trop.
+Exemples : long.bas a long4.bas, scroll.bas, explicit.bas, noel.bas.
 
 Nouveau dans la 0.9.0 :
   BYTE T avant DIM T(100)  tableau d'octets (0 a 255, un octet par case)
