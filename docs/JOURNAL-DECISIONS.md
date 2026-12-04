@@ -1953,6 +1953,12 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Défauts trouvés en essai :** le 10e caractère d'une ligne n'apparaissait pas et le curseur restait en fin de ligne (la ligne d'avant est maintenant redessinée) ; seule la grande touche RETURN était lue (la petite ENTER aussi maintenant) ; GO est un mot réservé (variable renommée).
 - **À faire dans l'éditeur (noté) :** remarquer qu'un fichier ouvert a été changé sur le disque et proposer de le recharger ; aujourd'hui F5 réenregistre l'ancienne version par-dessus (arrivé avec noel.bas).
 
+## D248 : carte de Noël, saisie à la manette comme D184 (4 déc. 2026) (remarque de l'utilisateur : droite écrivait de nouveau la dernière lettre au lieu d'un espace, et revenir à l'espace était long ; Validé le 4 déc. 2026 dans AMSpiriT, cartouche GX4000 : « la saisie est assez difficile mais possible, c'est le principal »)
+
+- **examples\noel.bas, lignes 610 à 648 :** après chaque lettre écrite, le curseur redevient « _ » et droite écrit un espace (règle D184) ; haut ou bas depuis « _ » repart de la dernière lettre choisie ; haut ou bas tenu fait défiler les lettres (6 images entre deux lettres).
+- **Cause :** le programme a sa propre saisie en BASIC (le message s'écrit dans l'âtre) et n'utilise pas ACCEPT ; la règle D184 n'y avait pas été reprise.
+- **Noté dans IDEES.md :** une zone d'écriture TYPO dans le compilateur (ACCEPT dans une zone choisie, règles D184), pour que les programmes n'aient plus à écrire leur propre saisie.
+
 ---
 
 ## Notes de fin de session (modèle)
