@@ -2407,6 +2407,58 @@ public static class CodeGenerator
                     break;
                 }
 
+                case "TYPO" or "TYPO;":             // TYPO texte [, x] [, y] [;] (D254) : x et y d'abord, puis le texte
+                    required.Add(RuntimeLibrary.TypoName);
+                    EmitExpression(a[1]);
+                    emitter.PushHl();
+                    EmitExpression(a[2]);
+                    emitter.PushHl();
+                    EmitString(a[0]);
+                    emitter.LdMemHl(TypoRuntime.TextLabel);
+                    emitter.PopHl();
+                    emitter.LdMemHl(TypoRuntime.YLabel);
+                    emitter.PopHl();
+                    emitter.LdMemHl(TypoRuntime.XLabel);
+                    emitter.LdAImm(screen.Command == "TYPO;" ? 1 : 0);
+                    emitter.LdMemA(TypoRuntime.SemicolonLabel);
+                    emitter.CallLabel(TypoRuntime.TypoLabel);
+                    break;
+
+                case "DEFTYPO":                     // DEFTYPO "x", l1, l2, l3 (D171, D254)
+                {
+                    required.Add(RuntimeLibrary.TypoName);
+                    string[] rows = [TypoRuntime.Line1Label, TypoRuntime.Line2Label, TypoRuntime.Line3Label];
+                    for (int i = 0; i < 3; i++)
+                    {
+                        EmitExpression(a[i + 1]);
+                        emitter.LdAL();
+                        emitter.LdMemA(rows[i]);
+                    }
+                    EmitString(a[0]);
+                    emitter.LdMemHl(TypoRuntime.TextLabel);
+                    emitter.CallLabel(TypoRuntime.DefTypoLabel);
+                    break;
+                }
+
+                case "BLOC":                        // BLOC x, y, largeur, hauteur [, papier] (D254)
+                {
+                    required.Add(RuntimeLibrary.TypoName);
+                    string[] values = [TypoRuntime.BlocXLabel, TypoRuntime.BlocYLabel, TypoRuntime.BlocWidthLabel,
+                                       TypoRuntime.BlocHeightLabel];
+                    for (int i = 0; i < 4; i++)
+                    {
+                        EmitExpression(a[i]);
+                        emitter.LdMemHl(values[i]);
+                    }
+                    if (a.Count == 5)
+                        EmitExpression(a[4]);
+                    else
+                        emitter.LdHlImm(-1);
+                    emitter.LdMemHl(TypoRuntime.BlocPaperLabel);
+                    emitter.CallLabel(TypoRuntime.BlocLabel);
+                    break;
+                }
+
                 case "PAUSE":                       // PAUSE [heure,][minute,] seconde (D222)
                 {
                     required.Add(RuntimeLibrary.PauseName);

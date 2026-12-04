@@ -216,7 +216,8 @@ Premiere commande livree : STAR (bibliotheque GRAPHIQUE)
        [, remplissage] [, angle]
 Etoiles de 2 a 16 pointes, pleines ou vides ; avec un rayon interne
 assez grand, un polygone (exemple : etoiles.bas).
-Bibliotheque TEXTE : TYPO texte [, x, y]
+Petits caracteres (commandes du langage depuis la 0.11.0) :
+TYPO texte [, x] [, y] [;]
 Ecrit en petits caracteres de 4 points sur 8 (fonte de RetroPoke) :
 40 colonnes en MODE 0, 80 en MODE 1, 160 en MODE 2, au curseur
 graphique ou en x, y ; couleurs : GRAPHICS PEN et GRAPHICS PAPER
@@ -224,6 +225,12 @@ graphique ou en x, y ; couleurs : GRAPHICS PEN et GRAPHICS PAPER
 plus vite que par le firmware) : x est arrondi a un multiple de 8.
 DEFTYPO "x", l1, l2, l3 redessine un petit caractere, comme SYMBOL
 (3 nombres de 0 a 255, deux lignes de 4 points chacun).
+BLOC x, y, largeur, hauteur [, papier] : une zone de l'ecran (points
+du MODE, coin en haut a gauche, comme BOX), effacee au papier donne.
+Ensuite TYPO ecrit dans le bloc comme PRINT dans une fenetre : a la
+ligne apres chaque TYPO (sauf avec ";" a la fin), a la ligne quand
+la ligne est pleine, le bloc remonte quand il est plein ; x et y se
+comptent depuis le coin du bloc (exemple : bloc.bas).
 
 
 7. ASSEMBLEUR SEUL (nouveau dans la 0.6.0)

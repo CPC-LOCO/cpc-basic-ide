@@ -2000,6 +2000,18 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Taille du texte :** les trois lignes « Texte plus grand / plus petit / Taille normale » remplacées par une seule : boutons **-**, **+** et **N** autour de « Grandeur du texte » ; le menu reste ouvert pour appuyer plusieurs fois (StaysOpenOnClick) ; bulle d'aide avec le raccourci sur chaque bouton ; raccourcis inchangés (Ctrl et -, Ctrl et +, Ctrl et 0).
 - Fait : `src\CpcIde\MainWindow.axaml`, `MainWindow.axaml.cs`.
 
+
+## D254 : BLOC, et TYPO / DEFTYPO deviennent des commandes du langage (4 déc. 2026) (idée de l'utilisateur, zone d'écriture TYPO notée dans IDEES.md ; formes choisies par lui : `BLOC x, y, larg, haut [,papier]` (« ZONE est pris »), « TYPO comme PRINT, INPUT TYPO comme INPUT ; si un BLOC est défini, l'écriture et la lecture par TYPO s'affichent dans le bloc », choix A : à la ligne après chaque TYPO « sauf s'il y a un ; en fin de ligne comme pour PRINT » ; ACCEPT TYPO accepté pour limiter la saisie ; passage dans le langage laissé à Claude : « tu es le chef » ; Validé le 4 déc. 2026 : 2555 tests réussis ; examples\bloc.bas dans WinAPE, trois écrans attendus, captures de l'utilisateur)
+
+- **Pourquoi dans le langage :** une commande de bibliothèque ne reçoit que des valeurs (pas de « ; » de fin) et INPUT ne peut pas l'appeler. TYPO, DEFTYPO et BLOC sont donc des commandes du langage (module `TypoRuntime.cs`, même code et même fonte que D172, D173) ; les 4 fichiers de `bibliotheques\TEXTE` sont retirés (dans l'historique de git), la bibliothèque TEXTE n'existe plus pour l'instant. Mots réservés : TYPO, DEFTYPO (déjà pris par la bibliothèque), **BLOC** (nouveau, libre dans WinAPE : `bloc=1` donne Ready).
+- **Sans BLOC :** rien ne change (curseur graphique, x et y en unités de MOVE) ; `typo.bas` et `noel.bas` donnent le même écran. Le « ; » de fin est accepté et ne change rien.
+- **BLOC x, y, largeur, hauteur [, papier] :** points du MODE, coin en haut à gauche (comme BOX, SPRITE, SCROLL) ; arrondi aux caractères de 8 × 8 (x au début d'un octet de l'écran) et coupé aux bords ; effacé au papier donné (0 à 15), sinon GRAPHICS PAPER. Un nouveau BLOC remplace l'ancien.
+- **TYPO dans le bloc :** curseur propre au bloc (le curseur graphique ne bouge pas) ; x, y facultatifs comptés depuis le coin du bloc en points du MODE ; à la ligne quand le caractère suivant ne tient plus ; plus bas que la dernière ligne : le bloc remonte d'un rang (8 lignes, écran relu avec la ROM du haut débranchée), la dernière rangée est effacée ; après chaque TYPO, à la ligne, sauf avec « ; » (le défilement attend le texte suivant, comme PRINT). Le papier du bloc sert de fond aux lettres (sans papier : GRAPHICS PAPER).
+- **« ; » et un nombre impair de lettres** (vu à l'essai : deux espaces dans « point-virgule,  on ») : la dernière lettre s'affiche tout de suite avec un espace, puis cette case est redessinée avec la première lettre du TYPO suivant ; avec une nouvelle position (x, y), la lettre reste seule.
+- **Firmware :** toujours appelé par CALL (un JP vers la ROM n'est pas reconnu par le simulateur des tests : 20 tests en échec au premier essai).
+- **Étapes suivantes :** INPUT TYPO (saisie au clavier dans le bloc, règles d'INPUT), ACCEPT TYPO, puis la cartouche GX4000 (saisie à la manette, D184).
+- Fait : `src\CpcBasic.Core\Codegen\TypoRuntime.cs` (nouveau), `RuntimeLibrary.cs`, `Parser.cs` (ParseTypo, ParseDefTypo, BLOC dans les commandes d'écran), `CodeGenerator.cs`, `src\CpcIde\BasicColorizer.cs`, `packaging\LISEZMOI.txt`. Tests : `TypoTests.cs` réécrits (plus de bibliothèque) et BLOC. Exemple : `examples\bloc.bas`.
+
 ---
 
 ## Notes de fin de session (modèle)

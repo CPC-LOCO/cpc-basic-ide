@@ -15,30 +15,17 @@ using Xunit;
 namespace CpcBasic.Tests;
 
 /// <summary>
-/// Bibliothèque TEXTE (D170 à D173) : TYPO (écriture directe dans l'écran, d'après la RSX TYPO de l'utilisateur, 2020)
-/// et DEFTYPO.
+/// TYPO (écriture directe dans l'écran, d'après la RSX TYPO de l'utilisateur, 2020) et DEFTYPO : bibliothèque TEXTE
+/// (D170 à D173), commandes du langage depuis D254, avec BLOC.
 /// </summary>
 public class TypoTests
 {
     const int Origin = 0x4000;
     const int Matrix255 = 0x3800 + 255 * 8;                 // où MiniZ80 range le dessin de 255
 
-    static string ProjectLibraries()
-    {
-        for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
-        {
-            string candidate = Path.Combine(folder.FullName, "bibliotheques");
-            if (Directory.Exists(Path.Combine(candidate, "TEXTE")))
-                return candidate;
-        }
-        throw new DirectoryNotFoundException("dossier bibliotheques introuvable");
-    }
-
-    static readonly LibraryCatalog Catalog = LibraryCatalog.Load(ProjectLibraries(), null);
-
     static MiniZ80 Run(string source, Action<MiniZ80>? setUp = null)
     {
-        var options = new CompilerOptions(Libraries: Catalog);
+        var options = new CompilerOptions();
         AnalysisResult analysis = BasicAnalyzer.Analyze(source, options);
         Assert.False(analysis.HasErrors, string.Join(" / ", analysis.Diagnostics.Select(d => d.Message)));
         GeneratedProgram program = CodeGenerator.Generate(analysis.Program, Origin, options);
@@ -66,17 +53,28 @@ public class TypoTests
                             $"MODE {cpu.ScreenMode}, ligne {r}, point {c}");
     }
 
-    [Fact]
-    public void TYPO_est_au_catalogue_sans_erreur()
-    {
-        Assert.Empty(Catalog.Errors);
-        LibraryCommand typo = Catalog.Find("TYPO")!;
-        Assert.Equal("TEXTE", typo.Library);
-        Assert.Equal("TYPO message$ [, x] [, y]", LibraryCommandFile.Signature(typo));
-        Assert.Equal(LibraryKind.Routine, Catalog.Find("TYPO_FONTE")!.Kind);
-        Assert.Equal(LibraryKind.Routine, Catalog.Find("TYPO_ADRESSE")!.Kind);
-        Assert.Null(Catalog.Find("TYPOVITE"));                   // renommée TYPO (D173)
-    }
+    static DiagnosticCode[] Errors(string source) =>
+        BasicAnalyzer.Analyze(source).Diagnostics.Select(d => d.Code).ToArray();
+
+    [Theory]
+    [InlineData("10 TYPO \"A\"")]
+    [InlineData("10 TYPO A$, 10")]
+    [InlineData("10 TYPO A$, , 300")]
+    [InlineData("10 TYPO A$, 10, 300;")]
+    [InlineData("10 TYPO \"A\";")]
+    [InlineData("10 DEFTYPO \"#\", &AE, &E4, &00")]
+    [InlineData("10 BLOC 0, 0, 80, 40")]
+    [InlineData("10 BLOC 0, 0, 80, 40, 3")]
+    public void Les_commandes_TYPO_sont_du_langage(string source) => Assert.Empty(Errors(source));   // D254 : sans bibliothèque
+
+    [Theory]
+    [InlineData("10 TYPO 5", DiagnosticCode.TypeMismatch)]
+    [InlineData("10 TYPO \"A\", 700", DiagnosticCode.ValueOutOfRange)]
+    [InlineData("10 DEFTYPO \"A\", 1, 2", DiagnosticCode.WrongArgumentCount)]
+    [InlineData("10 DEFTYPO \"A\", 1, 2, 300", DiagnosticCode.ValueOutOfRange)]
+    [InlineData("10 BLOC 0, 0, 80", DiagnosticCode.WrongArgumentCount)]
+    [InlineData("10 BLOC 0, 0, 80, 40, 16", DiagnosticCode.ValueOutOfRange)]
+    public void Les_erreurs_sont_signalees(string source, DiagnosticCode code) => Assert.Contains(code, Errors(source));
 
     [Theory]
     [InlineData(0)]
@@ -164,22 +162,9 @@ public class TypoTests
         Assert.Equal(0, cpu.MatrixReads);
     }
 
-    [Fact]
-    public void La_place_de_TYPO_se_mesure()
-    {
-        var typo = LibraryLinker.Size(Catalog, "TYPO")!.Value;
-
-        Assert.Equal(new[] { "TYPO_ADRESSE", "TYPO_FONTE" }, typo.Called);
-        Assert.True(typo.Total - typo.Own >= 279);                // la fonte : 93 x 3 octets
-    }
 
     // ---------- DEFTYPO (D171) ----------
 
-    [Fact]
-    public void DEFTYPO_est_au_catalogue()
-    {
-        Assert.Equal("DEFTYPO caractere$, l1, l2, l3", LibraryCommandFile.Signature(Catalog.Find("DEFTYPO")!));
-    }
 
     [Fact]
     public void DEFTYPO_redessine_un_petit_caractere()
@@ -197,5 +182,123 @@ public class TypoTests
         MiniZ80 cpu = Run(first + "\n20 GRAPHICS PEN 1 : GRAPHICS PAPER 2 : TYPO \"  \", 0, 399");
 
         AssertChar(cpu, 0, 199, new byte[8], pen: 1, paper: 2);
+    }
+
+    // ---------- BLOC (D254) : MODE 1, bloc au point 8 de la ligne du haut, 4 caractères sur 2 rangées ----------
+
+    const string Bloc = "10 BLOC 8, 0, 32, 16, 2\n";
+    static readonly byte[] Blank = new byte[8];
+
+    [Fact]
+    public void BLOC_efface_sa_zone_au_papier_donne()
+    {
+        MiniZ80 cpu = Run(Bloc, c => c.ScreenMode = 1);
+
+        Assert.Equal(2, cpu.GetPixel(8 * 2, 199 * 2));                 // coin en haut à gauche
+        Assert.Equal(2, cpu.GetPixel(39 * 2, 184 * 2));                // coin en bas à droite
+        Assert.Equal(0, cpu.GetPixel(40 * 2, 199 * 2));                // à droite du bloc
+        Assert.Equal(0, cpu.GetPixel(8 * 2, 183 * 2));                 // sous le bloc
+        Assert.Equal(0, cpu.GetPixel(7 * 2, 199 * 2));                 // à gauche du bloc
+    }
+
+    [Fact]
+    public void BLOC_sans_papier_prend_GRAPHICS_PAPER()
+    {
+        MiniZ80 cpu = Run("10 GRAPHICS PAPER 3 : BLOC 8, 0, 32, 16", c => c.ScreenMode = 1);
+
+        Assert.Equal(3, cpu.GetPixel(8 * 2, 199 * 2));
+    }
+
+    [Fact]
+    public void TYPO_ecrit_dans_le_bloc_sur_son_papier()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"AB\"", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 8, 199, AB, paper: 2);
+    }
+
+    [Fact]
+    public void Comme_PRINT_chaque_TYPO_passe_a_la_ligne()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"AB\"\n30 TYPO \"AB\"", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 8, 199, AB, paper: 2);
+        AssertChar(cpu, 8, 191, AB, paper: 2);
+    }
+
+    [Fact]
+    public void Avec_un_point_virgule_TYPO_reste_sur_la_ligne()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"AB\";\n30 TYPO \"AB\"", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 8, 199, AB, paper: 2);
+        AssertChar(cpu, 16, 199, AB, paper: 2);
+        AssertChar(cpu, 8, 191, Blank, paper: 2);
+    }
+
+    [Fact]
+    public void Avec_un_point_virgule_un_nombre_impair_n_ajoute_pas_d_espace()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"ABA\";\n30 TYPO \"B\"", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 8, 199, AB, paper: 2);
+        AssertChar(cpu, 16, 199, AB, paper: 2);                      // « A » + « B » du TYPO suivant
+        AssertChar(cpu, 24, 199, Blank, paper: 2);
+    }
+
+    [Fact]
+    public void Une_lettre_seule_avec_point_virgule_se_voit_tout_de_suite()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"ABA\";", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 16, 199, [0x00, 0xE0, 0xE0, 0xE0, 0xA0, 0xE0, 0xA0, 0x00], paper: 2);   // « A » + espace
+    }
+
+    [Fact]
+    public void Une_ligne_pleine_continue_sur_la_suivante()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"ABABABABAB\"", c => c.ScreenMode = 1);   // 5 caractères, 4 par ligne
+
+        AssertChar(cpu, 32, 199, AB, paper: 2);
+        AssertChar(cpu, 8, 191, AB, paper: 2);
+        Assert.Equal(0, cpu.GetPixel(40 * 2, 199 * 2));                // rien hors du bloc
+    }
+
+    [Fact]
+    public void Un_bloc_plein_remonte_d_un_rang()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"AB\"\n30 TYPO \"  \"\n40 TYPO \"AB\"", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 8, 199, Blank, paper: 2);                    // la 2e ligne est montée
+        AssertChar(cpu, 8, 191, AB, paper: 2);                       // la 3e est en bas
+        Assert.Equal(0, cpu.GetPixel(8 * 2, 183 * 2));                 // rien sous le bloc
+    }
+
+    [Fact]
+    public void x_et_y_comptent_depuis_le_coin_du_bloc()
+    {
+        MiniZ80 cpu = Run(Bloc + "20 TYPO \"AB\", 8, 8", c => c.ScreenMode = 1);
+
+        AssertChar(cpu, 16, 191, AB, paper: 2);
+    }
+
+    [Theory]
+    [InlineData(0, 2)]
+    [InlineData(2, 0)]                                              // MODE 2 : deux encres seulement (0 et 1)
+    public void BLOC_marche_dans_les_autres_MODE(byte mode, byte paper)
+    {
+        MiniZ80 cpu = Run($"10 BLOC 8, 0, 32, 16, {paper}\n20 TYPO \"AB\";\n30 TYPO \"AB\"", c => c.ScreenMode = mode);
+
+        AssertChar(cpu, 8, 199, AB, paper: paper);
+        AssertChar(cpu, 16, 199, AB, paper: paper);
+    }
+
+    [Fact]
+    public void BLOC_est_coupe_au_bord_droit()
+    {
+        MiniZ80 cpu = Run("10 BLOC 304, 0, 100, 8, 2\n20 TYPO \"ABABAB\"", c => c.ScreenMode = 1);   // 2 caractères seulement
+
+        AssertChar(cpu, 304, 199, AB, paper: 2);                     // le 3e, après le défilement de la seule rangée
+        AssertChar(cpu, 312, 199, Blank, paper: 2);
     }
 }

@@ -96,6 +96,7 @@ public static class RuntimeLibrary
     public const string LongRealName = "LongReal";      // longs et nombres à virgule (D243) : voir LongRuntime
     public const string LongInputName = "LongInput";    // INPUT d'un long (D244) : voir LongRuntime
     public const string ScrollName = "Scroll";          // SCROLL (D232) : voir ScrollRuntime
+    public const string TypoName = "Typo";              // TYPO, DEFTYPO, BLOC (D254) : voir TypoRuntime
     public const string AcceptWheelName = "AcceptWheel"; // ACCEPT sur la cartouche (D225) : voir AcceptWheelRuntime
     public const string EffectsName = "Effects";        // réserve des numéros d'enveloppes des effets (D218)
     public const string LineName = "Line";              // DRAW, DRAWR rapides (D204) : voir LineRuntime
@@ -988,6 +989,7 @@ public static class RuntimeLibrary
         [PauseName] = new RuntimeModule(PauseName, [], PauseRuntime.Emit),
         [AcceptWheelName] = new RuntimeModule(AcceptWheelName, [], AcceptWheelRuntime.Emit),
         [ScrollName] = new RuntimeModule(ScrollName, [], ScrollRuntime.Emit),
+        [TypoName] = new RuntimeModule(TypoName, [], TypoRuntime.Emit),
         [LongName] = new RuntimeModule(LongName, [PrintFitName, ErrorName], LongRuntime.Emit),
         [LongRealName] = new RuntimeModule(LongRealName, [LongName, ErrorName], LongRuntime.EmitReal),
         [LongInputName] = new RuntimeModule(LongInputName, [LongName, InputName], LongRuntime.EmitInput),

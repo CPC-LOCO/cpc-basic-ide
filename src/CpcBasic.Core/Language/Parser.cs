@@ -34,7 +34,8 @@ public static class Parser
         "OPENOUT", "OPENIN", "CLOSEOUT", "CLOSEIN", "EOF", "CAT", "LOAD", "SAVE", "SPEED",
         "RUN", "CHAIN", "MERGE", "TRON", "TROFF",
         "XPOS", "YPOS", "TEST", "TESTR", "KEY", "HIMEM", "FRE", "UNT", "WAIT", "DEF", "FN", "ERASE", "DERR", "WIDTH", "FRAME", "CURSOR", "COPYCHR$", "DEC$", "GRAPHICS", "FILL", "PAINT", "MASK",
-        "DEFSPR", "SPRITE", "SELECT", "CASE", "VROOM", "BOOM", "SHOT", "FALL", "WAVE", "PAUSE", "CLIC", "ACCEPT", "SCROLL", "DECLARE", "OPTION", "EXPLICIT"];
+        "DEFSPR", "SPRITE", "SELECT", "CASE", "VROOM", "BOOM", "SHOT", "FALL", "WAVE", "PAUSE", "CLIC", "ACCEPT", "SCROLL", "DECLARE", "OPTION", "EXPLICIT",
+        "TYPO", "DEFTYPO", "BLOC"];
 
     // Tous les mots du Locomotive BASIC (D058) : un mot pas encore disponible ici ne peut pas devenir un nom de tableau
     // (sinon SIN(3) serait pris pour la case 3 d'un tableau SIN, sans aucun message).
@@ -160,6 +161,8 @@ public static class Parser
         // D219 : vagues et plouf ; 1 en deuxième valeur : joué à l'envers
         ["WAVE"] = new("WAVE son (1 petite vague, 2 vague moyenne, 3 grosse vague, 4 gros plouf) [, 1 pour l'envers]", 1, [1, 0], [4, 1]),
         // D232 : une zone de l'écran défile de dx, dy points (boucle 1 : ce qui sort revient de l'autre côté)
+        // D254 : zone des petits caractères TYPO (idée et forme de l'utilisateur) ; points du MODE, coin en haut à gauche
+        ["BLOC"] = new("BLOC x, y, largeur, hauteur [, papier]", 4, [-32768, -32768, 0, 0, 0], [32767, 32767, 640, 200, 15]),
         ["SCROLL"] = new("SCROLL x, y, largeur, hauteur, dx, dy [, boucle (0 ou 1)]", 6,
                          [-32768, -32768, 1, 1, -32768, -32768, 0], [32767, 32767, 640, 200, 32767, 32767, 1]),
         // D222 : attente (idées de l'utilisateur, D049) ; une seule valeur : les secondes ; deux : minutes, secondes
@@ -1222,7 +1225,7 @@ public static class Parser
                 return pos;
             }
 
-            case "RELEASE" or "VROOM" or "BOOM" or "SHOT" or "FALL" or "WAVE" or "PAUSE" or "CLIC" or "SCROLL" or "DEG" or "RAD" or "MODE" or "ZONE" or "SYMBOL" or "DI" or "EI" or "INK" or "BORDER" or "CLG" or "ORIGIN" or "BOX" or "CIRCLE" or "POKE" or "OUT" or "CALL" or "MEMORY" or "WAIT" or "WIDTH" or "FRAME" or "CURSOR" or "FILL" or "PAINT" or "MASK" or "SPRITE":
+            case "RELEASE" or "VROOM" or "BOOM" or "SHOT" or "FALL" or "WAVE" or "PAUSE" or "CLIC" or "SCROLL" or "BLOC" or "DEG" or "RAD" or "MODE" or "ZONE" or "SYMBOL" or "DI" or "EI" or "INK" or "BORDER" or "CLG" or "ORIGIN" or "BOX" or "CIRCLE" or "POKE" or "OUT" or "CALL" or "MEMORY" or "WAIT" or "WIDTH" or "FRAME" or "CURSOR" or "FILL" or "PAINT" or "MASK" or "SPRITE":
                 return ParseScreenCommand(tokens, pos, statements, diagnostics, ScreenCommands[t.Text]);
 
             case "MOVE" or "MOVER" or "PLOT" or "PLOTR" or "DRAW" or "DRAWR":
@@ -1302,6 +1305,12 @@ public static class Parser
 
             case "ON":
                 return ParseOn(tokens, pos, statements, diagnostics);
+
+            case "TYPO":                                // D254 (D170 à D173 dans la bibliothèque TEXTE avant)
+                return ParseTypo(tokens, pos, statements, diagnostics);
+
+            case "DEFTYPO":                             // D254 (D171)
+                return ParseDefTypo(tokens, pos, statements, diagnostics);
 
             case "ACCEPT":                              // D223 : saisie limitée à certains caractères
                 return ParseAccept(tokens, pos, statements, diagnostics);
@@ -1589,6 +1598,77 @@ public static class Parser
     // ACCEPT permis [, longueur] , ["question" ; ou ,] variable (D223, nom et forme choisis par l'utilisateur) :
     // comme INPUT, mais seules les touches du texte « permis » s'écrivent (ENTRÉE et DEL marchent toujours) ;
     // la longueur (1 à 255) est facultative. Une seule variable, texte ou nombre.
+    const string TypoSignature = "TYPO texte [, x] [, y] [;]";
+    const string DefTypoSignature = "DEFTYPO \"caractère\", lignes 1-2, lignes 3-4, lignes 5-6 (0 à 255)";
+
+    // TYPO texte [, x] [, y] [;] (D254) : ScreenStatement « TYPO » (ou « TYPO; » avec le point-virgule de la fin) ;
+    // x ou y sautés : -1 (la routine prend alors le curseur).
+    static int ParseTypo(IReadOnlyList<Token> tokens, int pos, List<Statement> statements, List<Diagnostic> diagnostics)
+    {
+        int line = tokens[pos].Line;
+        pos++;
+        Expression? text = ParseAnyExpression(tokens, ref pos, diagnostics);
+        if (text is null)
+            return SkipToStatementEnd(tokens, pos);
+        if (!Types.IsString(text))
+        {
+            diagnostics.Add(new Diagnostic(DiagnosticCode.TypeMismatch, line, "TYPO attend d'abord un texte, par exemple TYPO \"BONJOUR\" ou TYPO A$"));
+            return SkipToStatementEnd(tokens, pos);
+        }
+        Expression x = new NumberExpression(-1), y = new NumberExpression(-1);
+        int[] limits = [639, 399];
+        for (int i = 0; i < 2 && tokens[pos].Kind == TokenKind.Comma; i++)
+        {
+            pos++;
+            if (tokens[pos].Kind == TokenKind.Comma || IsStatementEnd(tokens[pos]) || tokens[pos].Kind == TokenKind.Semicolon)
+                continue;                                   // valeur sautée
+            Expression? value = ParseExpression(tokens, ref pos, diagnostics);
+            if (value is null)
+                return SkipToStatementEnd(tokens, pos);
+            if (value is NumberExpression number && (number.Value < 0 || number.Value > limits[i]))
+                diagnostics.Add(new Diagnostic(DiagnosticCode.ValueOutOfRange, line, $"{number.Value}|0 à {limits[i]}"));
+            if (i == 0) x = value; else y = value;
+        }
+        bool semicolon = tokens[pos].Kind == TokenKind.Semicolon;
+        if (semicolon)
+            pos++;
+        statements.Add(new ScreenStatement(line, semicolon ? "TYPO;" : "TYPO", [text, x, y]));
+        return pos;
+    }
+
+    // DEFTYPO "x", l1, l2, l3 (D171, D254) : ScreenStatement « DEFTYPO »
+    static int ParseDefTypo(IReadOnlyList<Token> tokens, int pos, List<Statement> statements, List<Diagnostic> diagnostics)
+    {
+        int line = tokens[pos].Line;
+        pos++;
+        Expression? text = ParseAnyExpression(tokens, ref pos, diagnostics);
+        if (text is null)
+            return SkipToStatementEnd(tokens, pos);
+        if (!Types.IsString(text))
+        {
+            diagnostics.Add(new Diagnostic(DiagnosticCode.TypeMismatch, line, "DEFTYPO attend d'abord un texte : le petit caractère à redessiner"));
+            return SkipToStatementEnd(tokens, pos);
+        }
+        var values = new List<Expression> { text };
+        for (int i = 0; i < 3; i++)
+        {
+            if (tokens[pos].Kind != TokenKind.Comma)
+            {
+                diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, line, DefTypoSignature));
+                return SkipToStatementEnd(tokens, pos);
+            }
+            pos++;
+            Expression? value = ParseExpression(tokens, ref pos, diagnostics);
+            if (value is null)
+                return SkipToStatementEnd(tokens, pos);
+            if (value is NumberExpression number && (number.Value < 0 || number.Value > 255))
+                diagnostics.Add(new Diagnostic(DiagnosticCode.ValueOutOfRange, line, $"{number.Value}|0 à 255"));
+            values.Add(value);
+        }
+        statements.Add(new ScreenStatement(line, "DEFTYPO", values));
+        return pos;
+    }
+
     static int ParseAccept(IReadOnlyList<Token> tokens, int pos, List<Statement> statements, List<Diagnostic> diagnostics)
     {
         int line = tokens[pos].Line;
