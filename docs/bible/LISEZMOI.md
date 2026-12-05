@@ -157,3 +157,12 @@ Les exemples (blocs ```basic) sont vérifiés par les tests (`tests\CpcBasic.Tes
 - [REMAIN](REMAIN.md)
 - [DI, EI](DI.md)
 - [PAUSE ★](PAUSE.md)
+
+## Licence
+
+La bible est publiée sous la licence **Creative Commons Attribution - Partage dans les mêmes conditions 4.0 International (CC BY-SA 4.0)** : https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+
+Vous pouvez la copier, la partager, la traduire et l'adapter, même dans un livre ou un site, à condition de citer l'auteur (RetroPoke, projet CPC BASIC IDE : https://github.com/CPC-LOCO/cpc-basic-ide) et de publier vos versions modifiées sous la même licence.
+
+**Les exemples de programmes** (les blocs de code des pages) sont libres d'usage, sans aucune condition : recopiez-les et modifiez-les dans vos propres programmes et vos jeux, comme vous le voulez, sans avoir à citer qui que ce soit.
+

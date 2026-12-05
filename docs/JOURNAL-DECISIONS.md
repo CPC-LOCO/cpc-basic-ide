@@ -2058,6 +2058,13 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Livraison :** `docs\bible\*.md` copiés dans le dossier « bible » à côté de CpcIde.exe (CpcIde.csproj, comme les bibliothèques) ; avec dotnet run, l'éditeur prend `docs\bible` du dépôt.
 - Tests : `BibleIndexTests.cs` (30 : mots et pages, ? et ', mot inconnu, un exemple par page).
 
+
+## D259 : licence de la bible (5 déc. 2026) (proposée en D014 ; choix de l'utilisateur : « oui ») ; complète D014
+
+- **La bible** (`docs\bible`) : Creative Commons Attribution - Partage dans les mêmes conditions 4.0 International (CC BY-SA 4.0) : copier, partager, traduire, adapter, à condition de citer l'auteur (RetroPoke, projet CPC BASIC IDE) et de garder la même licence pour les versions modifiées.
+- **Les exemples de programmes de la bible** : libres d'usage, sans condition (chacun les recopie dans ses jeux), dans le même esprit que l'exception de liaison des modules Z80 (D017).
+- Écrit dans le sommaire (`docs\bible\LISEZMOI.md`, section « Licence »), livré avec la bible ; `docs\CAHIER-DES-CHARGES.md` mis à jour.
+
 ---
 
 ## Notes de fin de session (modèle)

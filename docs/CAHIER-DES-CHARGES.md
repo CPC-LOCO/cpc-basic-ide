@@ -62,7 +62,7 @@ Le choix de la cible filtre les formats de sortie proposés, active ou désactiv
 - **Utilisateurs finaux** : débutants désirant créer des jeux, et passionnés de la communauté CPC.
 - **Utilisateur technique** : le futur projet de commandes Z80, qui s'appuiera sur l'architecture d'extension.
 - **Communauté** : testeurs et conseillers bénévoles, relecteurs de la bible, retours via le suivi des problèmes (Issues) du dépôt et les forums.
-- **Modèle de diffusion** : gratuit, ouvert, partagé à qui le veut. Code sous **GPL v3**. Licence de la bible : Creative Commons BY-SA 4.0 proposée, à confirmer. Licence des modules Z80 de la bibliothèque : GPL v3 avec exception de liaison, pour que les jeux créés gardent la licence choisie par leur auteur (entrée D017 du journal ; texte dans [`RUNTIME-EXCEPTION.md`](RUNTIME-EXCEPTION.md), à faire relire avant publication).
+- **Modèle de diffusion** : gratuit, ouvert, partagé à qui le veut. Code sous **GPL v3**. Licence de la bible : Creative Commons BY-SA 4.0, exemples libres d'usage (décidé le 5 déc. 2026, D259). Licence des modules Z80 de la bibliothèque : GPL v3 avec exception de liaison, pour que les jeux créés gardent la licence choisie par leur auteur (entrée D017 du journal ; texte dans [`RUNTIME-EXCEPTION.md`](RUNTIME-EXCEPTION.md), à faire relire avant publication).
 
 **Conséquences.**
 
@@ -153,7 +153,7 @@ Priorités : Indispensable, Important, Souhaitable.
 | Langue de l'interface | Menus et messages en français, anglais et espagnol, au choix de l'utilisateur |
 | Langue de la bible | Français uniquement en V1 ; traductions possibles plus tard |
 | Mots-clés du langage | Anglais uniquement |
-| Licence | Code en GPL v3 ; bible et modules Z80 : voir section 3 |
+| Licence | Code en GPL v3 ; bible en CC BY-SA 4.0 (exemples libres d'usage) ; modules Z80 : voir section 3 |
 | Dépendances externes | Aucune ou minimes |
 | Antivirus | Les exécutables non signés peuvent déclencher de fausses alertes : à documenter et à anticiper pour la distribution (entrée D018 du journal) |
 
