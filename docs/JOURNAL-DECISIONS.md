@@ -2040,6 +2040,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Chapitre « Dessin » écrit :** PLOT, DRAW, MOVE, ORIGIN, XPOS, TEST, CLG, GRAPHICS (PEN et PAPER), MASK, FILL, FRAME, BOX, CIRCLE, ELLIPSE, PAINT, STAR, DEFSPR, SPRITE, COLLIDE.
 - **Chapitre « Déroulement du programme » écrit (5 déc. 2026) :** GOTO, GOSUB (RETURN), ON, IF (END IF), SELECT, FOR, WHILE, REPEAT, DO, EXIT (CONTINUE), END (STOP), ONERROR (ON ERROR GOTO, RESUME, ERROR, ERR, ERL, DERR), ONBREAK, TRON, DEBUG, CALL, RUN.
 - **Chapitre « Variables, données et mémoire » écrit (5 déc. 2026) :** VARIABLES (les genres de variables, F8, division entière), LET, DIM, ERASE, BYTE, LONG, DECLARE (OPTION EXPLICIT), DEFINT (DEFREAL, DEFSTR), DEFFN, DATA (READ, RESTORE), PEEK (POKE), INP (OUT, WAIT), MEMORY (HIMEM, FRE, CLEAR).
+- **Chapitre « Texte et fenêtres » écrit (5 déc. 2026) :** PRINT (?), PRINTUSING, WRITE, LOCATE (CLS), MODE, PEN (PAPER), INK (BORDER, SPEED INK), WINDOW (WINDOW SWAP), POS (VPOS), TAB (SPC, ZONE), TAG (TAGOFF), SYMBOL (SYMBOL AFTER), CURSOR, COPYCHR, PRINT8 (PRINT #8, WIDTH), TYPO, BLOC, DEFTYPO.
 - **Suite :** les autres chapitres de `docs\LISTE-DES-COMMANDES.md` ; puis l'aide dans l'éditeur (une touche sur un mot ouvre sa page) ; puis HTML et PDF. Licence de la bible (CC BY-SA 4.0 proposée en D014) : à confirmer avant publication.
 
 ---
