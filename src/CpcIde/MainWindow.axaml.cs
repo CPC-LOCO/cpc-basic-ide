@@ -417,6 +417,7 @@ public partial class MainWindow : Window
             new MessageItem("Ctrl+N : nouveau programme.   Ctrl+O : ouvrir un programme (ou glisser le fichier sur la fenêtre).   Ctrl+S : enregistrer.   Ctrl+Maj+S : enregistrer sous un autre nom.", 0),
             new MessageItem("F5 : compiler.   F4 : liste des variables.   Maj+F4 : liste des bibliothèques et de leurs commandes.", 0),
             new MessageItem("Maj+F5 : vérifier sans enregistrer (rien n'est écrit : ni le programme, ni la disquette).", 0),
+            new MessageItem("Maj+F1 : la page de la bible du mot sous le curseur (menu Aide : le sommaire de la bible).", 0),
             new MessageItem("Ctrl+E : corriger les erreurs une par une (ACCEPTER, PASSER ou FERMER ; Ctrl+Z annule une correction).", 0),
             new MessageItem("Ctrl+F5 : cartouche GX4000 (NOM.cpr, pour la console GX4000 et les CPC Plus).", 0),
             new MessageItem("F6 : passer de l'éditeur aux messages, et inversement.   Entrée sur un message d'erreur : aller à la ligne.", 0),
@@ -619,6 +620,11 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             ToggleBreakKey();
+        }
+        else if (e.Key == Key.F1 && e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            e.Handled = true;
+            ShowBibleForWord();                 // D258
         }
         else if (e.Key == Key.F1)
         {
@@ -1478,6 +1484,73 @@ public partial class MainWindow : Window
             new MessageItem(modified ? "Le programme n'est pas encore enregistré (étoile dans le titre) : Ctrl+S ou F5 pour l'enregistrer."
                                      : "F5 pour créer la disquette.", 0)
         }.Where(m => m.Text.Length > 0));
+    }
+
+    // ---------- La bible dans l'éditeur (D258) ----------
+
+    void OnBibleWordClick(object? sender, RoutedEventArgs e) => ShowBibleForWord();
+    void OnBibleContentsClick(object? sender, RoutedEventArgs e) => ShowBiblePage(BibleIndex.ContentsPage);
+
+    // Le dossier de la bible : « bible » à côté de CpcIde.exe (paquet), sinon docs\bible du dépôt (dotnet run)
+    static string? BibleFolder()
+    {
+        string beside = Path.Combine(AppContext.BaseDirectory, "bible");
+        if (Directory.Exists(beside))
+            return beside;
+        for (DirectoryInfo? folder = new(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            string candidate = Path.Combine(folder.FullName, "docs", "bible");
+            if (Directory.Exists(candidate))
+                return candidate;
+        }
+        return null;
+    }
+
+    // Maj+F1 : la page du mot sous le curseur (ou juste avant)
+    void ShowBibleForWord()
+    {
+        string? folder = BibleFolder();
+        if (folder is null)
+        {
+            ShowError("La bible est introuvable (dossier « bible » à côté de l'éditeur).");
+            return;
+        }
+        AvaloniaEdit.Document.DocumentLine line = Editor.Document.GetLineByOffset(Editor.CaretOffset);
+        string text = Editor.Document.GetText(line);
+        IReadOnlyList<string> words = BibleIndex.WordsAt(text, Editor.CaretOffset - line.Offset);
+        string? page = words.Count == 0 ? null : BibleIndex.Load(folder).Find(words);
+        if (page is null)
+        {
+            ShowMessages(new[]
+            {
+                new MessageItem(words.Count == 0
+                    ? "Bible : placez le curseur sur un mot du langage (PRINT, BOX, INKEY...), puis Maj+F1."
+                    : $"Bible : pas de page pour « {words[0]} ». Le sommaire s'ouvre : cherchez-y la commande.", 0)
+            });
+            if (words.Count == 0)
+                return;
+            page = BibleIndex.ContentsPage;
+        }
+        ShowBiblePage(page);
+    }
+
+    void ShowBiblePage(string page)
+    {
+        string? folder = BibleFolder();
+        if (folder is null)
+        {
+            ShowError("La bible est introuvable (dossier « bible » à côté de l'éditeur).");
+            return;
+        }
+        new BibleWindow(folder, page, Math.Max(18, settings.FontSize), settings.HighContrast, TryBibleExample).Show(this);
+    }
+
+    // « Essayer l'exemple » : un nouveau programme (avec la question habituelle si le programme ouvert est modifié)
+    async void TryBibleExample(string example)
+    {
+        if (!await NewProgramAsync("Exemple de la bible dans un nouveau programme : F5 pour le compiler, Ctrl+S pour l'enregistrer."))
+            return;
+        Editor.Text = example.Replace("\n", Environment.NewLine) + Environment.NewLine;
     }
 
     // ---------- Correcteur ligne par ligne (D252) ----------

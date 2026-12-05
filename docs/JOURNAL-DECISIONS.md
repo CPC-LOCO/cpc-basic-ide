@@ -2049,6 +2049,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Chapitre « Temps et interruptions » écrit (5 déc. 2026) :** TIME, AFTER (EVERY), REMAIN, DI (EI), PAUSE ; et deux pages qui manquaient : SCROLL, REM.
 - **Suite :** les autres chapitres de `docs\LISTE-DES-COMMANDES.md` ; puis l'aide dans l'éditeur (une touche sur un mot ouvre sa page) ; puis HTML et PDF. Licence de la bible (CC BY-SA 4.0 proposée en D014) : à confirmer avant publication.
 
+
+## D258 : la bible dans l'éditeur (Maj+F1) (5 déc. 2026) (proposé après la bible, accepté par l'utilisateur : « oui » ; Validé le 5 déc. 2026 : 2718 tests réussis, éditeur compilé sans erreur ; captures de l'utilisateur : pages BOX et LOCATE, CLS en contraste élevé)
+
+- **Maj+F1** (F1 garde les raccourcis) : la page de la bible du mot sous le curseur (ou juste avant). Menu Aide : « Bible : le mot sous le curseur » (Maj+F1) et « Bible : sommaire ». F1 le rappelle ; le message « commande inconnue » dit où chercher.
+- **Trouver la page** (`src\CpcBasic.Core\Editing\Bible.cs`, BibleIndex) : d'après le titre de chaque page (« # PLOT, PLOTR ») : chaque morceau du titre est une clé forte (« ON ERROR GOTO », « PRINT #9 », « END IF »), chaque mot une clé faible (WEND pour WHILE, NEXT pour FOR) ; on essaie les trois mots du curseur, puis deux, puis un. « ù » compte comme « | » (AMSDOS), « ? » et « ' » sont des mots. Mot inconnu : le sommaire.
+- **Fenêtre** (`src\CpcIde\BibleWindow.cs`) : le Markdown mis en forme simplement (titres, listes, tableaux, exemples encadrés en chasse fixe, gras, `code`) ; taille du texte et contraste élevé de l'éditeur ; boutons Essayer l'exemple (E : le premier exemple dans un nouveau programme, avec la question habituelle si le programme est modifié), Sommaire (S : un bouton par page), Fermer (Échap).
+- **Livraison :** `docs\bible\*.md` copiés dans le dossier « bible » à côté de CpcIde.exe (CpcIde.csproj, comme les bibliothèques) ; avec dotnet run, l'éditeur prend `docs\bible` du dépôt.
+- Tests : `BibleIndexTests.cs` (30 : mots et pages, ? et ', mot inconnu, un exemple par page).
+
 ---
 
 ## Notes de fin de session (modèle)

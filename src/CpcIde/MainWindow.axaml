@@ -147,6 +147,8 @@
             </MenuItem>
             <MenuItem Header="_Aide">
                 <MenuItem Header="_Raccourcis clavier" InputGesture="F1" Click="OnShortcutsClick" />
+                <MenuItem Header="_Bible : le mot sous le curseur" InputGesture="Shift+F1" Click="OnBibleWordClick" />
+                <MenuItem Header="Bible : _sommaire" Click="OnBibleContentsClick" />
                 <MenuItem Header="Planche des _caractères" Click="OnCharacterChartClick" />
                 <MenuItem Header="Planche des c_ouleurs" Click="OnPaletteClick" />
                 <MenuItem Header="À _propos" Click="OnAboutClick" />

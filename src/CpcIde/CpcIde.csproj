@@ -23,6 +23,11 @@
     <None Include="..\..\bibliotheques\**\*" LinkBase="bibliotheques" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- La bible (D258) : copiée à côté de CpcIde.exe, pour Maj+F1 -->
+  <ItemGroup>
+    <None Include="..\..\docs\bible\*.md" LinkBase="bible" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\CpcBasic.Core\CpcBasic.Core.csproj" />
   </ItemGroup>

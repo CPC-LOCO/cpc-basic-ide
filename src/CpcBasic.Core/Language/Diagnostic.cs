@@ -179,7 +179,7 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
         DiagnosticCode.UnterminatedString =>
             $"un texte commence par un guillemet mais n'est jamais refermé. Ajoutez un guillemet à la fin du texte.",
         DiagnosticCode.UnknownCommand =>
-            $"commande inconnue « {Argument} ». Vérifiez l'orthographe ou cherchez-la dans la bible.",
+            $"commande inconnue « {Argument} ». Vérifiez l'orthographe ou cherchez-la dans la bible (menu Aide, sommaire de la bible ; Maj+F1 sur un mot).",
         DiagnosticCode.ExpectedString =>
             $"PRINT attend un texte entre guillemets, mais a trouvé « {Argument} ».",
         DiagnosticCode.UnexpectedToken => Context switch   // D237 : la commande en cours est nommée
