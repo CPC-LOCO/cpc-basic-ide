@@ -2046,6 +2046,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Chapitre « Disquette et cassette » écrit (5 déc. 2026) :** OPENOUT (PRINT #9, WRITE #9, CLOSEOUT), OPENIN (INPUT #9, LINE INPUT #9, EOF, CLOSEIN), SAVE, LOAD, CAT, SPEEDWRITE, AMSDOS (|DISC, |TAPE, |DIR, |ERA, |REN...).
 - **Chapitre « Textes » écrit (5 déc. 2026) :** TEXTES (page d'explication : +, comparaisons), LEN, LEFT (LEFT$, RIGHT$), MID (MID$ et MID$ =), CHR (CHR$, ASC), STR (STR$, VAL), DEC (DEC$), HEX (HEX$, BIN$), STRING (STRING$, SPACE$), UPPER (UPPER$, LOWER$), INSTR.
 - **Chapitre « Nombres et calculs » écrit (5 déc. 2026) :** CALCULS (+ - * / \ ^ MOD), LOGIQUE (AND, OR, XOR, NOT), ABS (SGN), INT (FIX, CINT, CREAL, ROUND), MIN (MAX), SQR (EXP, LOG, LOG10, PI), SIN (COS, TAN, ATN, DEG, RAD), RND (RANDOMIZE), UNT, ISIN (ICOS), HIBYTE (LOBYTE), CLAMP, RANDOM.
+- **Chapitre « Temps et interruptions » écrit (5 déc. 2026) :** TIME, AFTER (EVERY), REMAIN, DI (EI), PAUSE ; et deux pages qui manquaient : SCROLL, REM.
 - **Suite :** les autres chapitres de `docs\LISTE-DES-COMMANDES.md` ; puis l'aide dans l'éditeur (une touche sur un mot ouvre sa page) ; puis HTML et PDF. Licence de la bible (CC BY-SA 4.0 proposée en D014) : à confirmer avant publication.
 
 ---
