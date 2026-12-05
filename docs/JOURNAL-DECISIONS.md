@@ -2044,6 +2044,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Chapitre « Son » écrit (5 déc. 2026) :** SOUND (SQ), ENV, ENT, RELEASE, ONSQ (ON SQ GOSUB), et les effets VROOM, BOOM, SHOT, FALL, WAVE.
 - **Chapitre « Clavier, manettes et saisie » écrit (5 déc. 2026) :** INKEY (CLEAR INPUT), INKEYS (INKEY$), JOY, INPUT, LINEINPUT, ACCEPT, INPUTTYPO (INPUT TYPO, ACCEPT TYPO), CLIC, KEY (KEY DEF, SPEED KEY).
 - **Chapitre « Disquette et cassette » écrit (5 déc. 2026) :** OPENOUT (PRINT #9, WRITE #9, CLOSEOUT), OPENIN (INPUT #9, LINE INPUT #9, EOF, CLOSEIN), SAVE, LOAD, CAT, SPEEDWRITE, AMSDOS (|DISC, |TAPE, |DIR, |ERA, |REN...).
+- **Chapitre « Textes » écrit (5 déc. 2026) :** TEXTES (page d'explication : +, comparaisons), LEN, LEFT (LEFT$, RIGHT$), MID (MID$ et MID$ =), CHR (CHR$, ASC), STR (STR$, VAL), DEC (DEC$), HEX (HEX$, BIN$), STRING (STRING$, SPACE$), UPPER (UPPER$, LOWER$), INSTR.
 - **Suite :** les autres chapitres de `docs\LISTE-DES-COMMANDES.md` ; puis l'aide dans l'éditeur (une touche sur un mot ouvre sa page) ; puis HTML et PDF. Licence de la bible (CC BY-SA 4.0 proposée en D014) : à confirmer avant publication.
 
 ---
