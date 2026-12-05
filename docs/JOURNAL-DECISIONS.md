@@ -2065,6 +2065,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Les exemples de programmes de la bible** : libres d'usage, sans condition (chacun les recopie dans ses jeux), dans le même esprit que l'exception de liaison des modules Z80 (D017).
 - Écrit dans le sommaire (`docs\bible\LISEZMOI.md`, section « Licence »), livré avec la bible ; `docs\CAHIER-DES-CHARGES.md` mis à jour.
 
+## D260 : la carte de Noël devient un coloriage (5 déc. 2026) (demandé par l'utilisateur pour le concours ; dessins validés un par un sur ses captures ; Validé le 5 déc. 2026 : coloriage, message et sauvegarde essayés dans WinAPE) ; remplace D247
+
+- **`examples\noel.bas`** remplace la carte au hasard : MODE 0, un sapin décoré (4 étages, guirlandes, boules, étoile), trois cadeaux devant lui, une cheminée (feu, bougies, petit cadeau), un cadre avec un nœud pour le message. Le père Noël a été essayé puis écarté (choix de l'utilisateur).
+- **Encres :** 0 à 12 pour colorier (palette en bas, la couleur choisie en grand à droite), 14 pour le pointeur (sprite qui clignote), 15 pour les contours ; ni 14 ni 15 ne sont jamais coloriés (le pointeur est caché avant TEST et PAINT).
+- **Contours toujours fermés :** les guirlandes avancent point par point jusqu'au contour (TEST) ; un cadeau efface d'abord ce qui est derrière lui (boîte, couvercle, ailes du nœud) avant d'être dessiné, pour passer devant le sapin sans laisser de trou.
+- **Commandes :** flèches ou manette (le pointeur accélère si on garde appuyé), ESPACE ou FEU : colorier, choisir une couleur, ou écrire le message (clic dans le cadre : fond de la couleur choisie, 6 lignes de 17 lettres par ACCEPT TYPO, puis réécrites centrées) ; S : image sauvée en DESSIN.BIN (pas NOEL.BIN, qui est le programme compilé) ; N : nouveau dessin.
+- **Taille :** la première version dépassait de 810 octets (D249). L'arc de la cheminée calculé avec COS et SIN est devenu une ligne DATA, et les divisions sont entières (\) : plus aucun nombre à virgule, donc plus de bibliothèque de calcul à virgule.
+
 ---
 
 ## Notes de fin de session (modèle)
