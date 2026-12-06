@@ -98,6 +98,7 @@
             <MenuItem Header="O_utils">
                 <MenuItem Header="Éditeur de _caractères" Click="OnCharacterEditorClick" />
                 <MenuItem Header="Éditeur de _sprites" Click="OnSpriteEditorClick" />
+                <MenuItem Header="Éditeur de _bruitages" Click="OnSoundEditorClick" />
             </MenuItem>
             <MenuItem Header="_Bibliothèques">
                 <MenuItem Header="_Liste des bibliothèques" InputGesture="Shift+F4" Click="OnLibrariesClick" />

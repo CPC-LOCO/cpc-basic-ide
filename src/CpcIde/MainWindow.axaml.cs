@@ -383,6 +383,15 @@ public partial class MainWindow : Window
         window.Show(this);
     }
 
+    // Outils, éditeur de bruitages (D262) : la ligne SOUND va à sa place dans le programme
+    void OnSoundEditorClick(object? sender, RoutedEventArgs e)
+    {
+        SoundEditorWindow? window = null;
+        window = new SoundEditorWindow(() => Editor.Text, CursorLineText,
+                                       (number, content) => AddProgramLineAsync(number, content, window!));
+        window.Show(this);
+    }
+
     string CursorLineText()
     {
         AvaloniaEdit.Document.DocumentLine line = Editor.Document.GetLineByOffset(Editor.CaretOffset);

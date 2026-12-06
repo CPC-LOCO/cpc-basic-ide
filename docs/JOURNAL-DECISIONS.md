@@ -2082,6 +2082,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Essayé par l'utilisateur (6 déc. 2026) :** noel.bas compilé (25412 octets), Maj+F1 sur MODE ouvre la page de la bible, « À propos » affiche la version 0.11.0 ; `examples\noel.dsk` recompilé à cette occasion.
 - **Publiée (6 déc. 2026) :** pre-release GitHub v0.11.0, « CPC BASIC IDE 0.11.0 (version de test) », commit 169d06d ; la somme de contrôle affichée par GitHub est la même.
 
+## D262 : éditeur de bruitages, étape 1 : SOUND (6 déc. 2026) (idée de l'utilisateur : « on avait pas parlé d'un éditeur de bruitage aussi ? » ; forme proposée et acceptée : « oui oui » ; Validé le 6 déc. 2026 : 2730 tests réussis, éditeur compilé sans erreur, son écouté et comparé à WinAPE, réglages retrouvés à la réouverture : « oui tout est ok »)
+
+- **Menu Outils, « Éditeur de bruitages »**, à côté des éditeurs de caractères et de sprites : canaux A, B, C (cases à cocher), note (Do à Si) et octave du CPC (-3 à 4, 0 = octave du do du milieu) qui écrivent la période, ou période tapée (0 à 4095, avec sa fréquence et la note la plus proche), durée en centièmes de seconde (0 = 2 secondes, négative = répétée), volume (0 à 15, curseur), bruit (0 à 31, 0 = sans bruit), numéro de ligne.
+- **Écouter (Ctrl+E dans la fenêtre)** : le son est imité sur le PC et joué par Windows (PlaySound de winmm, fichier WAV en mémoire), sans compiler : signal carré de fréquence 125000 / période, bruit par un registre à décalage de 17 bits, les deux ensemble ne laissent passer que leurs moments communs (comme la puce AY-3-8912), volumes de la puce ; 10 secondes au plus. **Arrêter** coupe le son.
+- **Ajouter au programme** : « 1000 SOUND 1,478,50,12 » (canaux, période, durée et volume toujours écrits ; avec du bruit, les deux enveloppes à 0 avant lui : « SOUND 1,0,30,15,0,0,15 ») à sa place (ProgramLinePlacer, D229). **Reprendre la ligne du curseur** relit une ligne SOUND écrite en nombres, sans ENV ni ENT (valeurs absentes : durée 20, volume 12, comme le CPC).
+- **Essai de l'utilisateur (6 déc. 2026) :** « Le son est bon, et on entend bien ! » ; comparé à WinAPE (SOUND 2,3034,100,12,0,0,3) : « je pense que oui, c'est pareil ». **Remarque de l'utilisateur :** les réglages étaient perdus quand on rouvrait la fenêtre ; ils sont maintenant gardés jusqu'à la fermeture de l'éditeur.
+- **Étapes suivantes :** ENV (le volume qui change pendant le son), ENT (la hauteur qui change), puis plusieurs SOUND à la suite.
+- Fait : `src\CpcBasic.Core\Editing\SoundDesign.cs` (nouveau), `src\CpcIde\SoundEditorWindow.cs` (nouveau), `MainWindow.axaml` et `MainWindow.axaml.cs`. Tests : `SoundDesignTests.cs`.
+
 ---
 
 ## Notes de fin de session (modèle)
