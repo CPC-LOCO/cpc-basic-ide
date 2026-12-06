@@ -2080,7 +2080,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Tests (6 déc. 2026) :** 2718 réussis, aucun échec.
 - **Paquet construit (6 déc. 2026) :** `release\CpcBasic-0.11.0-win-x64.zip`, SHA256 39ddce80c778b5c5e65996af02f1ff6fd2e0e55933ff21592a5aa948b0eb7d5d (même somme chez l'utilisateur et ici) ; contenu vérifié : 497 fichiers, 139 exemples (dont corrige.bas, intypo.bas, noel.bas), 125 pages de la bible, bibliothèque GRAPHIQUE seule (TEXTE retirée, D254), LISEZMOI en version 0.11.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
 - **Essayé par l'utilisateur (6 déc. 2026) :** noel.bas compilé (25412 octets), Maj+F1 sur MODE ouvre la page de la bible, « À propos » affiche la version 0.11.0 ; `examples\noel.dsk` recompilé à cette occasion.
-- **Reste :** commit, publication GitHub (pre-release v0.11.0).
+- **Publiée (6 déc. 2026) :** pre-release GitHub v0.11.0, « CPC BASIC IDE 0.11.0 (version de test) », commit 169d06d ; la somme de contrôle affichée par GitHub est la même.
 
 ---
 
