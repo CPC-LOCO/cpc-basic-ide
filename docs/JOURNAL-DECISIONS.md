@@ -2091,6 +2091,18 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Étapes suivantes :** ENV (le volume qui change pendant le son), ENT (la hauteur qui change), puis plusieurs SOUND à la suite.
 - Fait : `src\CpcBasic.Core\Editing\SoundDesign.cs` (nouveau), `src\CpcIde\SoundEditorWindow.cs` (nouveau), `MainWindow.axaml` et `MainWindow.axaml.cs`. Tests : `SoundDesignTests.cs`.
 
+## D263 : éditeur de bruitages, étape 2 : ENV (6 déc. 2026) (suite de D262 ; Validé le 6 déc. 2026 : 2738 tests réussis, éditeur compilé sans erreur ; essais\envtest.bas comparé à WinAPE après la correction de l'octave : « C'est exactement le même bruit cette fois ! »)
+
+- **Case « Le volume change pendant le son (ENV) »** : numéro de l'enveloppe (1 à 15), jusqu'à 5 parties de trois cases (nombre de pas 0 à 127, écart -128 à 127, durée d'un pas en centièmes 0 à 255) ; les parties vides ne comptent pas. Le volume de SOUND devient « Volume de départ ».
+- **Modèles tout prêts** (ils changent aussi le volume de départ et la durée) : S'éteint (15 ; 15,-1,4), Monte (0 ; 15,1,4), Monte puis s'éteint (0 ; 15,1,1, 15,-1,4), Coup sec (15 ; 1,0,3, 15,-1,1), Tremble (12, durée -10 ; 1,-4,5, 1,4,5).
+- **Courbe du volume** sous les réglages : le volume de chaque centième de seconde, de 0 à 15.
+- **Règles suivies** (les mêmes que notre gestionnaire de son de la cartouche, D193) : premier pas fait tout de suite, puis le volume reste pendant la durée du pas ; volume modulo 16 ; partie à 0 pas = volume donné tel quel ; durée de pas 0 = 256 centièmes ; durée de SOUND 0 = une fois l'enveloppe, plus longue que l'enveloppe = le dernier volume reste, négative = l'enveloppe répétée sans remettre le volume de départ. Les parties « =forme,période » (enveloppe de la puce) ne sont pas dans l'éditeur.
+- **Ajouter au programme** : « N ENV 1,15,-1,4 » puis « N+1 SOUND 1,478,0,15,1 » (avec du bruit : « SOUND 1,0,0,15,1,0,10 ») ; numéro de ligne de 1 à 65534. **Reprendre la ligne du curseur** retrouve la ligne ENV du même numéro dans le programme (la dernière écrite).
+- Les cases sont gardées pour la prochaine ouverture de la fenêtre, même à moitié remplies.
+- **Essai comparé à WinAPE (6 déc. 2026, essais\envtest.bas) :** « c'est bien la même forme de son, mais pas la bonne note ». Cause : la fréquence venait du manuel du CPC (125000 / période), une octave trop haut ; la puce, à 1 MHz, joue 62500 / période (cpcwiki, page PSG ; mesure sur un vrai 6128 : SOUND 2,62 donne 1 kHz). L'éditeur joue maintenant 62500 / période (et le bruit 62500 / bruit) ; les notes gardent les noms du tableau du manuel (SOUND 1,478 = « Do octave 0 »), avec la fréquence réellement entendue à côté (131 Hz). Nos effets sonores (VROOM, BOOM...) ne changent pas : ils ont été réglés à l'oreille dans les émulateurs.
+- **Remarque de l'utilisateur (6 déc. 2026) :** « ça marche bien, mais la page est trop grande » : cases des parties plus petites, modèles rangés à droite des parties, courbe moins haute, moins d'espace entre les lignes ; la fenêtre n'est jamais plus haute que l'écran (au-delà, barre de défilement). Ensuite (« c'est plutôt bien fait ! [...] il faut penser aussi que c'est un logiciel pour d'autres personnes ») : jamais plus large que l'écran non plus (petits écrans, Windows à 125 % ou 150 %) ; les rangées passent alors à la ligne.
+- Fait : `SoundDesign.cs` (EnvSection, SoundSettings.EnvNumber et Envelope, Volumes, EnvelopeLength, EnvLine, Lines, FindEnv), `SoundEditorWindow.cs` (VolumeCurve). Tests : `SoundDesignTests.cs` (+8).
+
 ---
 
 ## Notes de fin de session (modèle)

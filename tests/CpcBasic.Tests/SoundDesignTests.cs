@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CpcBasic.Tests;
 
-/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND seul).</summary>
+/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND) ; D263 : étape 2 (ENV).</summary>
 public class SoundDesignTests
 {
     [Theory]
@@ -70,7 +70,7 @@ public class SoundDesignTests
     }
 
     [Fact]
-    public void Le_do_du_milieu_vibre_261_fois_par_seconde()
+    public void SOUND_1_478_vibre_131_fois_par_seconde_comme_le_vrai_CPC()
     {
         float[] s = SoundDesign.Render(new SoundSettings(1, 478, 100, 12, 0));
         int cycles = 0;
@@ -78,7 +78,7 @@ public class SoundDesignTests
             if (s[i - 1] < 0 && s[i] >= 0)
                 cycles++;
 
-        Assert.InRange(cycles, 258, 264);
+        Assert.InRange(cycles, 129, 133);              // 62500 / 478 (le manuel annonce 261 Hz : une octave de trop)
     }
 
     [Fact]
@@ -97,5 +97,96 @@ public class SoundDesignTests
         Assert.Equal("RIFF", System.Text.Encoding.ASCII.GetString(wav, 0, 4));
         Assert.Equal("WAVE", System.Text.Encoding.ASCII.GetString(wav, 8, 4));
         Assert.Equal(44 + SoundDesign.SampleRate / 10 * 2, wav.Length);
+    }
+    // ---------- D263 : ENV ----------
+
+    static SoundSettings WithEnv(int volume, int duration, params EnvSection[] parts) =>
+        new(1, 478, duration, volume, 0, 1, parts);
+
+    [Fact]
+    public void Un_son_qui_s_eteint_baisse_d_un_pas_tous_les_4_centiemes()
+    {
+        int[] v = SoundDesign.Volumes(WithEnv(15, 0, new EnvSection(15, -1, 4)));
+
+        Assert.Equal(60, v.Length);                              // durée 0 : celle de l'enveloppe
+        Assert.Equal(new[] { 14, 14, 14, 14, 13 }, v[..5]);      // le premier pas est fait tout de suite
+        Assert.Equal(0, v[^1]);
+    }
+
+    [Fact]
+    public void Une_duree_plus_longue_que_l_enveloppe_garde_le_dernier_volume()
+    {
+        int[] v = SoundDesign.Volumes(WithEnv(0, 100, new EnvSection(5, 2, 2)));
+
+        Assert.Equal(100, v.Length);
+        Assert.Equal(10, v[9]);
+        Assert.All(v[10..], x => Assert.Equal(10, x));
+    }
+
+    [Fact]
+    public void Une_duree_negative_repete_l_enveloppe_sans_remettre_le_volume_de_depart()
+    {
+        int[] v = SoundDesign.Volumes(WithEnv(12, -2, new EnvSection(1, -4, 5), new EnvSection(1, 4, 5)));
+
+        Assert.Equal(20, v.Length);
+        Assert.Equal(new[] { 8, 12, 8, 12 }, new[] { v[0], v[5], v[10], v[15] });
+        int[] up = SoundDesign.Volumes(WithEnv(0, -2, new EnvSection(3, 1, 1)));
+        Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, up);
+    }
+
+    [Fact]
+    public void Le_volume_tourne_modulo_16_et_zero_pas_donne_le_volume_tel_quel()
+    {
+        Assert.Equal(new[] { 0, 1 }, SoundDesign.Volumes(WithEnv(15, 0, new EnvSection(2, 1, 1))));
+        int[] v = SoundDesign.Volumes(WithEnv(15, 0, new EnvSection(0, 7, 10), new EnvSection(1, 1, 1)));
+        Assert.Equal(11, v.Length);
+        Assert.Equal(7, v[0]);
+        Assert.Equal(8, v[10]);
+        Assert.Equal(256, SoundDesign.EnvelopeLength(WithEnv(15, 0, new EnvSection(1, 0, 0))));   // durée 0 = 256
+    }
+
+    [Fact]
+    public void Les_lignes_ENV_et_SOUND_sont_ecrites_et_le_compilateur_les_accepte()
+    {
+        IReadOnlyList<string> lines = SoundDesign.Lines(1000, WithEnv(0, 0, new EnvSection(15, 1, 1), new EnvSection(15, -1, 4)));
+        string noisy = SoundDesign.Line(1010, new SoundSettings(1, 0, 0, 15, 10, 2, [new EnvSection(15, -1, 2)]));
+
+        Assert.Equal(new[] { "1000 ENV 1,15,1,1,15,-1,4", "1001 SOUND 1,478,0,0,1" }, lines);
+        Assert.Equal("1010 SOUND 1,0,0,15,2,0,10", noisy);
+        Assert.True(Compiler.CompileToDisk(string.Join("\n", lines) + "\n1005 ENV 2,15,-1,2\n" + noisy, "test").Success);
+    }
+
+    [Fact]
+    public void Une_ligne_SOUND_avec_ENV_est_relue_avec_son_enveloppe()
+    {
+        const string program = "10 ENV 1,15,1,4\n20 SOUND 1,478,0,0,1\n30 ENV 2,3,-5,1";
+
+        (int number, SoundSettings sound) = SoundDesign.Read("20 SOUND 1,478,0,0,1", program)!.Value;
+        Assert.Equal(20, number);
+        Assert.Equal(1, sound.EnvNumber);
+        Assert.Equal(new[] { new EnvSection(15, 1, 4) }, sound.Envelope);
+        Assert.Null(SoundDesign.Read("40 SOUND 1,478,0,0,3", program));   // ENV 3 n'est pas dans le programme
+        Assert.Null(SoundDesign.Read("50 SOUND 1,478,0,0,1,1", program)); // avec ENT : pas encore
+    }
+
+    [Fact]
+    public void Une_enveloppe_fausse_est_signalee()
+    {
+        Assert.NotNull(SoundDesign.Check(new SoundSettings(1, 478, 0, 0, 0, 16, [new EnvSection(1, 1, 1)])));
+        Assert.NotNull(SoundDesign.Check(new SoundSettings(1, 478, 0, 0, 0, 1, [])));
+        Assert.NotNull(SoundDesign.Check(WithEnv(0, 0, new EnvSection(128, 1, 1))));
+        Assert.NotNull(SoundDesign.Check(WithEnv(0, 0, new EnvSection(1, 128, 1))));
+        Assert.NotNull(SoundDesign.Check(WithEnv(0, 0, new EnvSection(1, 1, 256))));
+        Assert.NotNull(SoundDesign.Check(WithEnv(0, 0, Enumerable.Repeat(new EnvSection(1, 1, 1), 6).ToArray())));
+    }
+
+    [Fact]
+    public void Le_son_suit_le_volume_de_l_enveloppe()
+    {
+        float[] s = SoundDesign.Render(WithEnv(0, 0, new EnvSection(15, 1, 4)));
+        float Loudest(int from, int to) => s[from..to].Max(x => Math.Abs(x));
+
+        Assert.Equal(60 * SoundDesign.SampleRate / 100, s.Length);
+        Assert.True(Loudest(0, 2000) < Loudest(s.Length - 3000, s.Length - 300));
     }
 }
