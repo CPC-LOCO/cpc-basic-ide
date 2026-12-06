@@ -2073,6 +2073,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Commandes :** flèches ou manette (le pointeur accélère si on garde appuyé), ESPACE ou FEU : colorier, choisir une couleur, ou écrire le message (clic dans le cadre : fond de la couleur choisie, 6 lignes de 17 lettres par ACCEPT TYPO, puis réécrites centrées) ; S : image sauvée en DESSIN.BIN (pas NOEL.BIN, qui est le programme compilé) ; N : nouveau dessin.
 - **Taille :** la première version dépassait de 810 octets (D249). L'arc de la cheminée calculé avec COS et SIN est devenu une ligne DATA, et les divisions sont entières (\) : plus aucun nombre à virgule, donc plus de bibliothèque de calcul à virgule.
 
+## D261 : préparation de la version 0.11.0 (6 déc. 2026) (acceptée par l'utilisateur le 5 déc. 2026 ; préparée « une étape à la fois »)
+
+- **Contenu :** correcteur ligne par ligne (D252), menu Options plus clair (D253), BLOC et TYPO / DEFTYPO dans le langage (D254), INPUT TYPO et ACCEPT TYPO (D255, D256), la bible et Maj+F1 (D257, D258), licence de la bible (D259), coloriage de Noël noel.bas (D260) ; notes dans `docs\RELEASE-NOTES-0.11.0.md`.
+- **Fichiers :** version 0.11.0 dans `Directory.Build.props` et `packaging\build-release.cmd` ; `packaging\LISEZMOI.txt` (menus Compiler, Options et Aide au point 2 ; « Nouveau dans la 0.11.0 » au point 5) ; README (français et anglais, plus de 2700 tests) ; `.github\TESTEURS.md`. La bible est livrée par `CpcIde.csproj` (dossier « bible » à côté de CpcIde.exe, D258).
+- **Tests (6 déc. 2026) :** 2718 réussis, aucun échec.
+- **Paquet construit (6 déc. 2026) :** `release\CpcBasic-0.11.0-win-x64.zip`, SHA256 39ddce80c778b5c5e65996af02f1ff6fd2e0e55933ff21592a5aa948b0eb7d5d (même somme chez l'utilisateur et ici) ; contenu vérifié : 497 fichiers, 139 exemples (dont corrige.bas, intypo.bas, noel.bas), 125 pages de la bible, bibliothèque GRAPHIQUE seule (TEXTE retirée, D254), LISEZMOI en version 0.11.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
+- **Essayé par l'utilisateur (6 déc. 2026) :** noel.bas compilé (25412 octets), Maj+F1 sur MODE ouvre la page de la bible, « À propos » affiche la version 0.11.0 ; `examples\noel.dsk` recompilé à cette occasion.
+- **Reste :** commit, publication GitHub (pre-release v0.11.0).
+
 ---
 
 ## Notes de fin de session (modèle)

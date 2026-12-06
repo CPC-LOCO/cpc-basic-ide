@@ -1,4 +1,4 @@
-CPC BASIC IDE - version 0.10.0 (version de test)
+CPC BASIC IDE - version 0.11.0 (version de test)
 =================================================
 
 Un editeur colore et un compilateur pour un BASIC evolue, derive du
@@ -27,7 +27,9 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
   Edition   Annuler (Ctrl+Z), Retablir (Ctrl+Y), Couper, Copier, Coller,
             Tout selectionner
   Compiler  Compiler le programme (F5), Cartouche GX4000 (Ctrl+F5),
-            Verifier sans enregistrer (Maj+F5), Liste des variables (F4)
+            Verifier sans enregistrer (Maj+F5), Liste des variables (F4),
+            Corriger les erreurs une par une (Ctrl+E, nouveau dans la
+            0.11.0 : ACCEPTER ou PASSER chaque correction proposee)
   Bibliotheques  Liste des bibliotheques (Maj+F4)
   Assembleur  Nouveau programme assembleur, Ouvrir un programme
             assembleur (voir le point 7)
@@ -35,12 +37,14 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
             (lignes DEFSPR, avec un apercu) : dessinez, choisissez un
             numero de ligne, puis "Ajouter au programme" (nouveau dans la
             0.9.0)
-  Options   reglages F8, F9, F11, chargeur BASIC, lignes longues,
-            messages d'erreur dans l'ordre des rangees (0.10.0),
+  Options   reglages F8, F9, F11, chargeur BASIC, Retour a la ligne
+            automatique, messages d'erreur dans l'ordre des rangees,
             contraste eleve (Ctrl+H),
-            taille du texte (Ctrl et +, Ctrl et -, Ctrl et 0)
-  Aide      Raccourcis clavier (F1), Planche des caracteres (un clic
-            ecrit CHR$(n)), Planche des couleurs (les 27 encres), A propos
+            [-] Grandeur du texte [+] [N] (Ctrl et -, Ctrl et +, Ctrl et 0)
+  Aide      Raccourcis clavier (F1), Bible : le mot sous le curseur
+            (Maj+F1, nouveau dans la 0.11.0), Bible : sommaire,
+            Planche des caracteres (un clic ecrit CHR$(n)), Planche des
+            couleurs (les 27 encres), A propos
 Un fichier .bas glisse sur la fenetre est ouvert.
 Si le programme ouvert est change par un autre logiciel, l'editeur le
 recharge (ou demande quoi faire si vous l'avez aussi modifie) (0.10.0).
@@ -143,6 +147,28 @@ IF ... END IF sur plusieurs lignes, SELECT CASE, BOX, PAINT, CLAMP,
 RANDOM, HIBYTE, LOBYTE, CIRCLE, ELLIPSE, ISIN, ICOS, DEBUG, les sprites
 (DEFSPR, SPRITE, COLLIDE), les effets sonores (ci-dessous), et STAR
 (bibliotheque GRAPHIQUE, voir le point 6).
+
+Nouveau dans la 0.11.0 :
+  BLOC x,y,largeur,hauteur [,papier]
+                           une zone de l'ecran pour les petits
+                           caracteres (voir la fin du point 6)
+  TYPO et DEFTYPO          deviennent des commandes du langage (la
+                           bibliotheque TEXTE n'existe plus) ; TYPO
+                           s'ecrit comme PRINT (";" a la fin : pas de
+                           passage a la ligne)
+  INPUT TYPO, ACCEPT TYPO  saisie en petits caracteres, aussi sur
+                           cartouche (a la manette)
+  La bible : le manuel de toutes les commandes, en francais, avec un
+  exemple par page (dossier "bible" a cote de CpcIde.exe ; dans
+  l'editeur, Maj+F1 sur un mot). Licence CC BY-SA 4.0 ; les exemples
+  sont libres d'usage.
+  Le correcteur (Ctrl+E) : propose une par une les corrections sures
+  (virgule ou deux-points oublies...) ; ACCEPTER ou PASSER.
+  noel.bas devient un coloriage de Noel : fleches ou manette pour le
+  pointeur, ESPACE pour colorier ou choisir une couleur, un clic dans le
+  cadre pour ecrire un message, S sauve l'image (DESSIN.BIN), N pour un
+  nouveau dessin.
+Exemples : bloc.bas, intypo.bas, gxtypo.bas, corrige.bas, noel.bas.
 
 Nouveau dans la 0.10.0 :
   LONG A, B                entiers longs, de -2147483648 a 2147483647
