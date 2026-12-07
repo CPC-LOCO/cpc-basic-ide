@@ -2103,6 +2103,16 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Remarque de l'utilisateur (6 déc. 2026) :** « ça marche bien, mais la page est trop grande » : cases des parties plus petites, modèles rangés à droite des parties, courbe moins haute, moins d'espace entre les lignes ; la fenêtre n'est jamais plus haute que l'écran (au-delà, barre de défilement). Ensuite (« c'est plutôt bien fait ! [...] il faut penser aussi que c'est un logiciel pour d'autres personnes ») : jamais plus large que l'écran non plus (petits écrans, Windows à 125 % ou 150 %) ; les rangées passent alors à la ligne.
 - Fait : `SoundDesign.cs` (EnvSection, SoundSettings.EnvNumber et Envelope, Volumes, EnvelopeLength, EnvLine, Lines, FindEnv), `SoundEditorWindow.cs` (VolumeCurve). Tests : `SoundDesignTests.cs` (+8).
 
+## D264 : éditeur de bruitages, étape 3 : ENT (7 déc. 2026) (suite de D263 ; Validé le 7 déc. 2026 : 2745 tests réussis, éditeur compilé sans erreur ; essais\enttest.bas (sirène ENT -1) comparé à WinAPE après « Reprendre la ligne du curseur » : « C'est exactement la même sirène »)
+
+- **Case « La hauteur change pendant le son (ENT) »** : numéro (1 à 15), case « recommence tant que le son dure (ENT -numéro) », jusqu'à 5 parties (nombre de pas 0 à 239, écart -128 à 127, durée d'un pas 0 à 255 centièmes). Un écart négatif fait un son plus aigu (la période baisse).
+- **Modèles** (ils ne changent que l'enveloppe de ton) : Monte (50,-4,1), Descend (50,4,1), Sirène (qui se répète : 20,-5,2, 20,5,2), Vibrato (qui se répète : 2,-2,2, 4,2,2, 2,-2,2), Chute (40,20,1).
+- **Deuxième courbe**, bleue : la hauteur pendant le son (échelle d'octaves, de 15 Hz en bas à 62500 Hz en haut). Les panneaux ENV et ENT, l'aide et la courbe bleue ne se montrent que lorsque leur case est cochée.
+- **Règles suivies** (les mêmes que notre gestionnaire de son de la cartouche, D193) : premier pas fait tout de suite ; période modulo 4096 ; partie à 0 pas = un pas sans changement ; durée de pas 0 = 256 ; à la fin de l'enveloppe, la dernière période reste ; ENT -n recommence sans remettre la période de départ. L'ENT ne change pas la durée du son. Les parties « =période,pause » (période donnée) ne sont pas dans l'éditeur.
+- **Ajouter au programme** : ENV, ENT et SOUND aux numéros qui se suivent (« 1000 ENV... », « 1001 ENT -2,... », « 1002 SOUND 1,200,0,0,1,2 ») ; numéro de ligne de 1 à 65533. **Reprendre la ligne du curseur** retrouve aussi la ligne ENT.
+- **Rappel de l'utilisateur (7 déc. 2026)** : les programmes d'essai qu'on lui fait faire doivent attendre ESPACE et recommencer au début, sinon il faut retaper RUN"NOM" (noté au chapitre 2 de REPRISE.md ; ce n'était pas une demande de changer la fin des programmes compilés).
+- Fait : `SoundDesign.cs` (EntSection, SoundSettings.EntNumber, Tone et EntRepeat, Periods, EntLine, FindEnt ; Render suit la période centième par centième), `SoundEditorWindow.cs` (SectionsPanel commun à ENV et ENT, SoundCurve). Tests : `SoundDesignTests.cs` (+7).
+
 ---
 
 ## Notes de fin de session (modèle)

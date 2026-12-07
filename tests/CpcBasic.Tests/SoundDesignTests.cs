@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CpcBasic.Tests;
 
-/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND) ; D263 : étape 2 (ENV).</summary>
+/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND) ; D263 : étape 2 (ENV) ; D264 : étape 3 (ENT).</summary>
 public class SoundDesignTests
 {
     [Theory]
@@ -188,5 +188,86 @@ public class SoundDesignTests
 
         Assert.Equal(60 * SoundDesign.SampleRate / 100, s.Length);
         Assert.True(Loudest(0, 2000) < Loudest(s.Length - 3000, s.Length - 300));
+    }
+    // ---------- D264 : ENT ----------
+
+    static SoundSettings WithEnt(int period, int duration, bool repeat, params EntSection[] parts) =>
+        new(1, period, duration, 12, 0, EntNumber: 1, Tone: parts, EntRepeat: repeat);
+
+    [Fact]
+    public void La_periode_change_a_chaque_pas_puis_la_derniere_reste()
+    {
+        int[] p = SoundDesign.Periods(WithEnt(478, 10, false, new EntSection(3, -10, 2)));
+
+        Assert.Equal(new[] { 468, 468, 458, 458, 448, 448, 448, 448, 448, 448 }, p);
+    }
+
+    [Fact]
+    public void Une_enveloppe_de_ton_qui_se_repete_continue_sans_revenir_a_la_periode_de_depart()
+    {
+        Assert.Equal(new[] { 479, 480, 481, 482, 483, 484 }, SoundDesign.Periods(WithEnt(478, 6, true, new EntSection(2, 1, 1))));
+        Assert.Equal(new[] { 479, 480, 480, 480 }, SoundDesign.Periods(WithEnt(478, 4, false, new EntSection(2, 1, 1))));
+    }
+
+    [Fact]
+    public void La_periode_tourne_modulo_4096_et_zero_pas_ne_change_rien()
+    {
+        Assert.Equal(4091, SoundDesign.Periods(WithEnt(5, 2, false, new EntSection(1, -10, 1)))[0]);
+        Assert.Equal(new[] { 478, 478, 478, 488 }, SoundDesign.Periods(WithEnt(478, 4, false, new EntSection(0, 99, 3), new EntSection(1, 10, 1))));
+    }
+
+    [Fact]
+    public void Les_lignes_ENV_ENT_et_SOUND_se_suivent_et_le_compilateur_les_accepte()
+    {
+        var both = new SoundSettings(1, 200, 0, 0, 0, 1, [new EnvSection(15, 1, 2)], 2, [new EntSection(20, -5, 2), new EntSection(20, 5, 2)], true);
+        IReadOnlyList<string> lines = SoundDesign.Lines(1000, both);
+        string noisy = SoundDesign.Line(1010, new SoundSettings(1, 200, 100, 12, 5, 0, null, 2, [new EntSection(20, -5, 2)]));
+
+        Assert.Equal(new[] { "1000 ENV 1,15,1,2", "1001 ENT -2,20,-5,2,20,5,2", "1002 SOUND 1,200,0,0,1,2" }, lines);
+        Assert.Equal(new[] { "1000 ENT 1,50,-4,1", "1001 SOUND 1,478,50,12,0,1" },
+                     SoundDesign.Lines(1000, WithEnt(478, 50, false, new EntSection(50, -4, 1))));
+        Assert.Equal("1010 SOUND 1,200,100,12,0,2,5", noisy);
+        Assert.True(Compiler.CompileToDisk(string.Join("\n", lines) + "\n" + noisy, "test").Success);
+    }
+
+    [Fact]
+    public void Une_ligne_SOUND_avec_ENT_est_relue_avec_son_enveloppe_de_ton()
+    {
+        const string program = "10 ENT -2,20,-5,2,20,5,2\n20 ENV 1,15,-1,4\n30 SOUND 1,200,0,15,1,2";
+
+        (int number, SoundSettings sound) = SoundDesign.Read("30 SOUND 1,200,0,15,1,2", program)!.Value;
+        Assert.Equal(30, number);
+        Assert.Equal(2, sound.EntNumber);
+        Assert.True(sound.EntRepeat);
+        Assert.Equal(new[] { new EntSection(20, -5, 2), new EntSection(20, 5, 2) }, sound.Tone);
+        Assert.Equal(1, sound.EnvNumber);
+        Assert.Null(SoundDesign.Read("40 SOUND 1,200,0,15,0,3", program));   // ENT 3 n'est pas dans le programme
+    }
+
+    [Fact]
+    public void Une_enveloppe_de_ton_fausse_est_signalee()
+    {
+        Assert.NotNull(SoundDesign.Check(new SoundSettings(1, 478, 0, 12, 0, 0, null, 16, [new EntSection(1, 1, 1)])));
+        Assert.NotNull(SoundDesign.Check(WithEnt(478, 0, false, new EntSection(240, 1, 1))));
+        Assert.NotNull(SoundDesign.Check(WithEnt(478, 0, false, new EntSection(1, -129, 1))));
+        Assert.Null(SoundDesign.Check(WithEnt(478, 0, false, new EntSection(239, -128, 255))));
+    }
+
+    [Fact]
+    public void Le_son_monte_quand_la_periode_baisse()
+    {
+        float[] s = SoundDesign.Render(WithEnt(478, 100, false, new EntSection(2, -120, 50)));
+        int Cycles(int from, int to)
+        {
+            int n = 0;
+            for (int i = from + 1; i < to; i++)
+                if (s[i - 1] < 0 && s[i] >= 0)
+                    n++;
+            return n;
+        }
+        int half = s.Length / 2;
+
+        Assert.InRange(Cycles(0, half), 84, 90);                 // période 358 : 175 Hz pendant une demi-seconde
+        Assert.InRange(Cycles(half, s.Length), 128, 134);        // période 238 : 263 Hz
     }
 }

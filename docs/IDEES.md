@@ -17,7 +17,6 @@ Une idée par ligne, avec la date. Quand une idée est décidée, elle passe dan
 - Messages d'erreur pendant l'exécution (« Subscript out of range in 30 ») : gardés en anglais comme le Locomotive pour comparer dans WinAPE ; une version française pourra venir avec les fichiers de langue.
 
 ### Langage et compilateur
-- **Fin d'un programme compilé** (demande de l'utilisateur, 6 déc. 2026) : aujourd'hui, à la fin, le programme attend une touche puis le CPC redémarre ; il faut retaper RUN"NOM", ce qui relance le lecteur de disquette et prend du temps. Voulu : attendre ESPACE puis relancer le programme. À faire après l'étape ENV de l'éditeur de bruitages.
 - **Fait (D236 : valeurs calculées vérifiées, couleurs 0 à 31, LOCATE 1 à 255 comme le vrai BASIC ; « MODE avec effacement choisi » reste une idée)** — Commandes d'écran : vérifier les valeurs calculées (MODE, PEN, PAPER, INK, BORDER : « Improper argument » comme le Locomotive ?) ; limites de LOCATE selon le MODE (20, 40 ou 80 colonnes ; aujourd'hui 80 x 25 partout, D046) ; MODE avec effacement choisi. (WINDOW fait : D072 ; TAG : D075 ; GRAPHICS PEN : D106.)
 - Calcul en 3D en fil de fer : multiplication en virgule fixe, racine carrée entière, projection. (SIN et COS par table : faits, ISIN et ICOS, D142.)
 - **Fait (D233 : OPTION EXPLICIT et DECLARE)** — OPTION EXPLICIT : déclaration obligatoire de toutes les variables.
