@@ -36,7 +36,7 @@ public sealed record SoundSettings(int Channels, int Period, int Duration, int V
 /// Éditeur de bruitages (D262, idée de l'utilisateur du 6 déc. 2026) : on règle un son, on l'écoute tout de suite sur
 /// le PC (imitation de la puce sonore du CPC), puis les lignes ENV et SOUND sont ajoutées au programme au numéro choisi.
 /// Étape 1 : SOUND (D262) ; étape 2 : ENV, le volume qui change pendant le son (D263) ; étape 3 : ENT, la hauteur qui
-/// change pendant le son (D264).
+/// change pendant le son (D264) ; étape 4 : un bruitage de plusieurs sons (D265).
 /// </summary>
 public static class SoundDesign
 {
@@ -344,55 +344,125 @@ public static class SoundDesign
     /// <summary>
     /// Le son, échantillon par échantillon (44100 par seconde, de -1 à 1), tel que la puce du CPC le ferait : un signal
     /// carré pour la période, le bruit (registre à décalage de 17 bits) ; avec les deux, la puce ne laisse passer que
-    /// leurs moments communs ; le volume suit l'enveloppe, centième par centième. Chaque canal coché joue le même son.
-    /// 10 secondes au plus.
+    /// leurs moments communs ; le volume et la période suivent les enveloppes, centième par centième. Chaque canal coché
+    /// joue le même son. 10 secondes au plus.
     /// </summary>
-    public static float[] Render(SoundSettings s)
-    {
-        int[] volumes = Volumes(s);
-        int[] periods = Periods(s);
-        int count = volumes.Length * SampleRate / 100;
-        var samples = new float[count];
-        int channels = (s.Channels & 1) + ((s.Channels >> 1) & 1) + ((s.Channels >> 2) & 1);
-        bool tone = s.Period > 0, noise = s.Noise > 0;
-        if (channels == 0 || volumes.All(v => v == 0) || (!tone && !noise))
-            return samples;
+    public static float[] Render(SoundSettings s) => RenderMany([s]);
 
+    public const int MaxSounds = 12;
+
+    /// <summary>
+    /// Le moment où chaque son d'un bruitage commence (D265), en centièmes de seconde, et sa durée : sur un canal, les
+    /// sons se suivent (la file du CPC) ; un son joué sur plusieurs canaux attend qu'ils soient tous libres, et les occupe
+    /// ensemble.
+    /// </summary>
+    public static IReadOnlyList<(int Start, int Length)> Schedule(IReadOnlyList<SoundSettings> sounds)
+    {
+        var free = new int[3];
+        var plan = new List<(int, int)>();
+        foreach (SoundSettings s in sounds)
+        {
+            int start = 0;
+            for (int c = 0; c < 3; c++)
+                if ((s.Channels & (1 << c)) != 0)
+                    start = Math.Max(start, free[c]);
+            int length = LengthOf(s);
+            for (int c = 0; c < 3; c++)
+                if ((s.Channels & (1 << c)) != 0)
+                    free[c] = start + length;
+            plan.Add((start, length));
+        }
+        return plan;
+    }
+
+    /// <summary>Durée d'un bruitage, en centièmes de seconde : jusqu'à la fin du dernier son.</summary>
+    public static int TotalLength(IReadOnlyList<SoundSettings> sounds) =>
+        Schedule(sounds).Select(p => p.Start + p.Length).DefaultIfEmpty(0).Max();
+
+    /// <summary>
+    /// Un bruitage de plusieurs sons (D265), joué comme la puce du CPC : trois canaux mélangés, chacun avec son volume, sa
+    /// période, son mélange son / bruit ; un seul bruit pour les trois (sa période est celle du dernier son commencé qui
+    /// en a). 10 secondes au plus.
+    /// </summary>
+    public static float[] RenderMany(IReadOnlyList<SoundSettings> sounds)
+    {
+        int ticks = Math.Min(TotalLength(sounds), MaxListen);
+        var volume = new int[3, ticks];
+        var period = new int[3, ticks];
+        var toneOn = new bool[3, ticks];
+        var noiseOn = new bool[3, ticks];
+        var noisePeriod = new int[ticks];
+        IReadOnlyList<(int Start, int Length)> plan = Schedule(sounds);
+        for (int n = 0; n < sounds.Count; n++)
+        {
+            SoundSettings s = sounds[n];
+            int[] v = Volumes(s), p = Periods(s);
+            int start = plan[n].Start;
+            for (int t = 0; t < v.Length && start + t < ticks; t++)
+            {
+                for (int c = 0; c < 3; c++)
+                {
+                    if ((s.Channels & (1 << c)) == 0)
+                        continue;
+                    volume[c, start + t] = v[t];
+                    period[c, start + t] = p[t];
+                    toneOn[c, start + t] = s.Period > 0;
+                    noiseOn[c, start + t] = s.Noise > 0;
+                }
+            }
+            if (s.Noise > 0)                                     // le bruit garde sa période jusqu'au son suivant qui en a
+                for (int t = start; t < ticks; t++)
+                    noisePeriod[t] = s.Noise;
+        }
+
+        int count = ticks * SampleRate / 100;
+        var samples = new float[count];
         const int Steps = 16;                                    // 16 pas par échantillon : un son aigu reste propre
-        int tick = -1;
-        double toneStep = 0;
-        double noiseStep = noise ? ToneClock / s.Noise / (SampleRate * Steps) : 0;      // 62500 / bruit, comme le son
-        double tonePhase = 0, noisePhase = 0;
-        int toneBit = 1, lfsr = 1;
-        double scale = channels / 3.0 * 0.9;
+        var toneStep = new double[3];
+        var tonePhase = new double[3];
+        var toneBit = new[] { 1, 1, 1 };
+        var high = new int[3];
+        double noiseStep = 0, noisePhase = 0;
+        int lfsr = 1, tick = -1;
         double lastIn = 0, lastOut = 0;
         for (int i = 0; i < count; i++)
         {
-            int high = 0;
             int nowTick = i * 100 / SampleRate;
-            if (nowTick != tick)                                 // la période change au centième (ENT)
+            if (nowTick != tick)                                 // volume, période et bruit changent au centième
             {
                 tick = nowTick;
-                toneStep = 2 * ToneClock / Math.Max(periods[tick], 1) / (SampleRate * Steps);   // demi-périodes par pas
+                for (int c = 0; c < 3; c++)
+                    toneStep[c] = 2 * ToneClock / Math.Max(period[c, tick], 1) / (SampleRate * Steps);   // demi-périodes par pas
+                noiseStep = noisePeriod[tick] > 0 ? ToneClock / noisePeriod[tick] / (SampleRate * Steps) : 0;   // 62500 / bruit
             }
+            Array.Clear(high);
             for (int k = 0; k < Steps; k++)
             {
-                if (tone && (tonePhase += toneStep) >= 1)
-                {
-                    int flips = (int)tonePhase;
-                    tonePhase -= flips;
-                    toneBit ^= flips & 1;
-                }
-                if (noise && (noisePhase += noiseStep) >= 1)
+                if (noiseStep > 0 && (noisePhase += noiseStep) >= 1)
                 {
                     for (int n = (int)noisePhase; n > 0; n--)
                         lfsr = (lfsr >> 1) | (((lfsr ^ (lfsr >> 3)) & 1) << 16);
                     noisePhase -= (int)noisePhase;
                 }
-                if ((!tone || toneBit == 1) && (!noise || (lfsr & 1) == 1))
-                    high++;
+                for (int c = 0; c < 3; c++)
+                {
+                    bool withTone = toneOn[c, tick], withNoise = noiseOn[c, tick];
+                    if (!withTone && !withNoise)
+                        continue;                                // ni son ni bruit : le canal se tait
+                    if (withTone && (tonePhase[c] += toneStep[c]) >= 1)
+                    {
+                        int flips = (int)tonePhase[c];
+                        tonePhase[c] -= flips;
+                        toneBit[c] ^= flips & 1;
+                    }
+                    if ((!withTone || toneBit[c] == 1) && (!withNoise || (lfsr & 1) == 1))
+                        high[c]++;
+                }
             }
-            double value = Levels[volumes[tick]] * scale * high / Steps;
+            double value = 0;
+            for (int c = 0; c < 3; c++)
+                value += Levels[volume[c, tick]] * high[c] / Steps;
+            value *= 0.9 / 3;
             // la puce ne donne que des valeurs positives : on retire le niveau moyen, comme le haut-parleur
             double output = value - lastIn + 0.995 * lastOut;
             lastIn = value;
@@ -404,6 +474,46 @@ public static class SoundDesign
         for (int i = 0; i < fade; i++)
             samples[count - 1 - i] *= (float)i / fade;
         return samples;
+    }
+
+    /// <summary>
+    /// Les lignes d'un bruitage (D265), aux numéros qui se suivent : chaque ENV et chaque ENT une seule fois, puis les
+    /// lignes SOUND dans l'ordre.
+    /// </summary>
+    public static IReadOnlyList<string> LinesMany(int number, IReadOnlyList<SoundSettings> sounds)
+    {
+        var lines = new List<string>();
+        var envDone = new HashSet<int>();
+        var entDone = new HashSet<int>();
+        foreach (SoundSettings s in sounds)
+            if (s.HasEnvelope && envDone.Add(s.EnvNumber))
+                lines.Add(EnvLine(number + lines.Count, s));
+        foreach (SoundSettings s in sounds)
+            if (s.HasTone && entDone.Add(s.EntNumber))
+                lines.Add(EntLine(number + lines.Count, s));
+        foreach (SoundSettings s in sounds)
+            lines.Add(Line(number + lines.Count, s));
+        return lines;
+    }
+
+    /// <summary>Message d'erreur d'un bruitage, ou null : trop de sons, ou deux sons qui donnent des parties
+    /// différentes au même numéro d'enveloppe.</summary>
+    public static string? CheckMany(IReadOnlyList<SoundSettings> sounds)
+    {
+        if (sounds.Count > MaxSounds)
+            return $"Un bruitage a {MaxSounds} sons au plus.";
+        for (int i = 0; i < sounds.Count; i++)
+            for (int j = i + 1; j < sounds.Count; j++)
+            {
+                SoundSettings a = sounds[i], b = sounds[j];
+                if (a.HasEnvelope && b.HasEnvelope && a.EnvNumber == b.EnvNumber && !a.Envelope!.SequenceEqual(b.Envelope!))
+                    return $"Les sons {i + 1} et {j + 1} donnent des parties différentes à l'enveloppe de volume {a.EnvNumber} : " +
+                           "changez le numéro de l'une des deux.";
+                if (a.HasTone && b.HasTone && a.EntNumber == b.EntNumber && (!a.Tone!.SequenceEqual(b.Tone!) || a.EntRepeat != b.EntRepeat))
+                    return $"Les sons {i + 1} et {j + 1} donnent des parties différentes à l'enveloppe de ton {a.EntNumber} : " +
+                           "changez le numéro de l'une des deux.";
+            }
+        return null;
     }
 
     /// <summary>Le son en fichier WAV (16 bits, une voie), prêt à être joué par Windows.</summary>

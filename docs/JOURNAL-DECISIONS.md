@@ -2113,6 +2113,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Rappel de l'utilisateur (7 déc. 2026)** : les programmes d'essai qu'on lui fait faire doivent attendre ESPACE et recommencer au début, sinon il faut retaper RUN"NOM" (noté au chapitre 2 de REPRISE.md ; ce n'était pas une demande de changer la fin des programmes compilés).
 - Fait : `SoundDesign.cs` (EntSection, SoundSettings.EntNumber, Tone et EntRepeat, Periods, EntLine, FindEnt ; Render suit la période centième par centième), `SoundEditorWindow.cs` (SectionsPanel commun à ENV et ENT, SoundCurve). Tests : `SoundDesignTests.cs` (+7).
 
+## D265 : éditeur de bruitages, étape 4 : un bruitage de plusieurs sons (7 déc. 2026) (proposé, accepté par l'utilisateur : « oui, et si c'est pas le top, penses à oublier cette idée » ; Validé le 7 déc. 2026 : 2750 tests réussis, éditeur compilé sans erreur ; essais\bruitage.bas (grondement sur le canal A et son qui tombe sur le canal B) comparé à WinAPE : « C'est ok, et pareil. Et on garde, c'est finalement bien pratique »)
+
+- **Liste du bruitage** sous les boutons du son : « Ajouter ce son au bruitage », « Remplacer le son choisi », « Retirer le son choisi », « Tout retirer », « Écouter le bruitage » (Ctrl+B), « Ajouter le bruitage au programme ». Choisir un son de la liste le remet dans les réglages. 12 sons au plus ; la liste est gardée jusqu'à la fermeture de l'éditeur. Le bouton du son seul devient « Ajouter ce son au programme ».
+- **Écouter le bruitage** suit la file du CPC : sur un même canal, les sons se suivent ; sur des canaux différents, ils jouent ensemble ; un son sur plusieurs canaux attend qu'ils soient tous libres. Les trois canaux sont mélangés ; un seul bruit pour les trois (la puce n'en a qu'un : sa période est celle du dernier son commencé qui en a).
+- **Lignes écrites** : chaque ENV et chaque ENT une seule fois, puis les SOUND dans l'ordre, aux numéros qui se suivent ; deux sons qui donnent des parties différentes au même numéro d'enveloppe sont signalés (« changez le numéro de l'une des deux »).
+- Pas de rendez-vous entre canaux ni de sons retenus (valeurs 8 à 64 du premier nombre de SOUND) dans l'éditeur.
+- Fait : `SoundDesign.cs` (Schedule, TotalLength, RenderMany, LinesMany, CheckMany ; Render passe par RenderMany), `SoundEditorWindow.cs`. Tests : `SoundDesignTests.cs` (+5).
+
 ---
 
 ## Notes de fin de session (modèle)

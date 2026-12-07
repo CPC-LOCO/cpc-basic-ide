@@ -209,6 +209,10 @@ public sealed class SoundEditorWindow : Window
     static SoundSettings? last;
     static bool lastUseEnv, lastUseEnt, lastRepeat;
     static string[]? lastEnv, lastEnt;
+    // Le bruitage (D265) : les sons ajoutés, gardés aussi jusqu'à la fermeture de l'éditeur
+    static readonly List<SoundSettings> effect = [];
+    readonly ListBox effectList = new() { FontSize = 16, FontFamily = new FontFamily("Consolas, Courier New, monospace"), MaxHeight = 150, MinWidth = 420 };
+    readonly TextBlock effectInfo = new() { FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxWidth = 760 };
 
     /// <param name="programText">Le texte du programme (pour proposer un numéro de ligne, et retrouver ENV et ENT).</param>
     /// <param name="cursorLine">Le texte de la ligne du curseur.</param>
@@ -261,7 +265,7 @@ public sealed class SoundEditorWindow : Window
         listen.Click += (_, _) => Listen();
         var stop = new Button { Content = "Arrêter", FontSize = 16, MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
         stop.Click += (_, _) => Stop();
-        var add = new Button { Content = "Ajouter au programme", FontSize = 16, MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
+        var add = new Button { Content = "Ajouter ce son au programme", FontSize = 16, MinHeight = 40, Margin = new Thickness(0, 0, 8, 0) };
         add.Click += async (_, _) =>
         {
             if (Values() is not { } s || !int.TryParse(number.Text, out int n) || n is < 1 or > 65533)
@@ -288,6 +292,70 @@ public sealed class SoundEditorWindow : Window
             }
         };
 
+        // le bruitage : plusieurs sons (D265)
+        var toEffect = Small("Ajouter ce son au bruitage");
+        toEffect.Click += (_, _) =>
+        {
+            if (Values() is not { } s)
+                return;
+            if (effect.Count >= SoundDesign.MaxSounds)
+            {
+                effectInfo.Text = $"Un bruitage a {SoundDesign.MaxSounds} sons au plus.";
+                return;
+            }
+            effect.Add(s);
+            RefreshEffect(effect.Count - 1);
+        };
+        var replace = Small("Remplacer le son choisi");
+        replace.Click += (_, _) =>
+        {
+            if (Values() is { } s && effectList.SelectedIndex is int i and >= 0)
+            {
+                effect[i] = s;
+                RefreshEffect(i);
+            }
+        };
+        var remove = Small("Retirer le son choisi");
+        remove.Click += (_, _) =>
+        {
+            if (effectList.SelectedIndex is int i and >= 0)
+            {
+                effect.RemoveAt(i);
+                RefreshEffect(Math.Min(i, effect.Count - 1));
+            }
+        };
+        var clear = Small("Tout retirer");
+        clear.Click += (_, _) =>
+        {
+            effect.Clear();
+            RefreshEffect(-1);
+        };
+        var listenAll = Small("Écouter le bruitage (Ctrl+B)");
+        listenAll.Click += (_, _) => ListenEffect();
+        var addAll = Small("Ajouter le bruitage au programme");
+        addAll.Click += async (_, _) =>
+        {
+            if (effect.Count == 0 || SoundDesign.CheckMany(effect) is not null || !int.TryParse(number.Text, out int n) || n is < 1)
+                return;
+            IReadOnlyList<string> text = SoundDesign.LinesMany(n, effect);
+            if (n + text.Count - 1 > 65535)
+                return;
+            for (int i = 0; i < text.Count; i++)
+                if (!await addLine(n + i, text[i]))
+                    return;
+            number.Text = Math.Min(n + text.Count + 9, 65533).ToString();
+        };
+        // choisir un son de la liste le remet dans les réglages, pour l'écouter seul ou le changer
+        effectList.SelectionChanged += (_, _) =>
+        {
+            if (effectList.SelectedIndex is int i and >= 0 && i < effect.Count && !loading)
+            {
+                ShowSound(effect[i]);
+                Refresh();
+            }
+        };
+        Avalonia.Automation.AutomationProperties.SetName(effectList, "les sons du bruitage");
+
         var panel = new StackPanel { Margin = new Thickness(16, 10, 16, 10), Spacing = 6 };
         panel.Children.Add(channels);
         panel.Children.Add(tone);
@@ -309,12 +377,23 @@ public sealed class SoundEditorWindow : Window
         panel.Children.Add(lines);
         panel.Children.Add(note2);
         panel.Children.Add(Row(listen, stop, add, read));
+        panel.Children.Add(Label("Bruitage : plusieurs sons. Sur un même canal, ils se suivent ; sur des canaux différents, ils jouent ensemble."));
+        var effectButtons = new StackPanel { Spacing = 2, Margin = new Thickness(12, 0, 0, 0) };
+        foreach (Button b in new[] { toEffect, replace, remove, clear, listenAll, addAll })
+            effectButtons.Children.Add(b);
+        panel.Children.Add(Row(effectList, effectButtons));
+        panel.Children.Add(effectInfo);
         Content = new ScrollViewer { Content = panel };
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.E && e.KeyModifiers.HasFlag(KeyModifiers.Control))
             {
                 Listen();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.B && e.KeyModifiers.HasFlag(KeyModifiers.Control))
+            {
+                ListenEffect();
                 e.Handled = true;
             }
         };
@@ -342,6 +421,43 @@ public sealed class SoundEditorWindow : Window
         }
         loading = false;
         Refresh();
+        RefreshEffect(-1);
+    }
+
+    static Button Small(string text) =>
+        new() { Content = text, FontSize = 15, MinHeight = 30, MinWidth = 260, Padding = new Thickness(8, 2), Margin = new Thickness(0) };
+
+    // La liste du bruitage, ses lignes et sa durée
+    void RefreshEffect(int select)
+    {
+        loading = true;
+        effectList.ItemsSource = effect.Select((s, i) => $"{i + 1}. {SoundDesign.Line(0, s)[2..]}").ToList();
+        effectList.SelectedIndex = select;
+        loading = false;
+        if (effect.Count == 0)
+        {
+            effectInfo.Text = "Le bruitage est vide : réglez un son, puis « Ajouter ce son au bruitage ».";
+            return;
+        }
+        if (SoundDesign.CheckMany(effect) is { } error)
+        {
+            effectInfo.Text = error;
+            return;
+        }
+        int n = int.TryParse(number.Text, out int v) ? v : 1000;
+        effectInfo.Text = $"Durée : {SoundDesign.TotalLength(effect) / 100.0:0.##} seconde(s). Lignes écrites :\n" +
+                          string.Join("\n", SoundDesign.LinesMany(n, effect));
+    }
+
+    void ListenEffect()
+    {
+        if (effect.Count == 0 || SoundDesign.CheckMany(effect) is not null)
+            return;
+        Stop();
+        if (!OperatingSystem.IsWindows())
+            return;
+        playing = SoundDesign.Wav(SoundDesign.RenderMany(effect));
+        PlaySound(playing, IntPtr.Zero, SndMemory | SndAsync | SndNoDefault);
     }
 
     void EnvModel(int startVolume, int length, params (int, int, int)[] parts)

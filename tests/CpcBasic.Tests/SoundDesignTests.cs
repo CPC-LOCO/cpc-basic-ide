@@ -9,7 +9,7 @@ using Xunit;
 
 namespace CpcBasic.Tests;
 
-/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND) ; D263 : étape 2 (ENV) ; D264 : étape 3 (ENT).</summary>
+/// <summary>D262 : éditeur de bruitages, étape 1 (SOUND) ; D263 : étape 2 (ENV) ; D264 : étape 3 (ENT) ; D265 : étape 4 (bruitage de plusieurs sons).</summary>
 public class SoundDesignTests
 {
     [Theory]
@@ -269,5 +269,61 @@ public class SoundDesignTests
 
         Assert.InRange(Cycles(0, half), 84, 90);                 // période 358 : 175 Hz pendant une demi-seconde
         Assert.InRange(Cycles(half, s.Length), 128, 134);        // période 238 : 263 Hz
+    }
+    // ---------- D265 : bruitage de plusieurs sons ----------
+
+    static SoundSettings Tone(int channels, int duration) => new(channels, 478, duration, 12, 0);
+
+    [Fact]
+    public void Sur_un_canal_les_sons_se_suivent_sur_deux_canaux_ils_jouent_ensemble()
+    {
+        Assert.Equal(new[] { (0, 50), (50, 30) }, SoundDesign.Schedule([Tone(1, 50), Tone(1, 30)]));
+        Assert.Equal(new[] { (0, 50), (0, 30) }, SoundDesign.Schedule([Tone(1, 50), Tone(2, 30)]));
+        Assert.Equal(80, SoundDesign.TotalLength([Tone(1, 50), Tone(1, 30)]));
+    }
+
+    [Fact]
+    public void Un_son_sur_deux_canaux_attend_qu_ils_soient_libres_tous_les_deux()
+    {
+        IReadOnlyList<(int Start, int Length)> plan = SoundDesign.Schedule([Tone(1, 50), Tone(2, 20), Tone(3, 10), Tone(2, 5)]);
+
+        Assert.Equal(new[] { (0, 50), (0, 20), (50, 10), (60, 5) }, plan);
+    }
+
+    [Fact]
+    public void Le_bruitage_dure_jusqu_a_la_fin_du_dernier_son()
+    {
+        float[] s = SoundDesign.RenderMany([Tone(1, 50), Tone(1, 30), new SoundSettings(2, 0, 20, 15, 10)]);
+
+        Assert.Equal(80 * SoundDesign.SampleRate / 100, s.Length);
+        Assert.Contains(s[(int)(0.7 * SoundDesign.SampleRate)..(int)(0.75 * SoundDesign.SampleRate)], v => v != 0f);
+    }
+
+    [Fact]
+    public void Les_lignes_du_bruitage_ecrivent_chaque_enveloppe_une_seule_fois()
+    {
+        EnvSection[] fade = [new(15, -1, 2)];
+        var boom = new SoundSettings(1, 0, 0, 15, 20, 1, fade);
+        var fall = new SoundSettings(2, 300, 0, 15, 0, 1, fade, 1, [new EntSection(30, 10, 1)]);
+        var again = new SoundSettings(1, 0, 0, 15, 25, 1, fade);
+        IReadOnlyList<SoundSettings> effect = [boom, fall, again];
+
+        IReadOnlyList<string> lines = SoundDesign.LinesMany(100, effect);
+
+        Assert.Null(SoundDesign.CheckMany(effect));
+        Assert.Equal(new[] { "100 ENV 1,15,-1,2", "101 ENT 1,30,10,1", "102 SOUND 1,0,0,15,1,0,20",
+                             "103 SOUND 2,300,0,15,1,1", "104 SOUND 1,0,0,15,1,0,25" }, lines);
+        Assert.True(Compiler.CompileToDisk(string.Join("\n", lines), "test").Success);
+    }
+
+    [Fact]
+    public void Deux_sons_qui_donnent_des_parties_differentes_au_meme_numero_sont_signales()
+    {
+        var a = new SoundSettings(1, 478, 0, 15, 0, 1, [new EnvSection(15, -1, 2)]);
+        var b = new SoundSettings(1, 478, 0, 0, 0, 1, [new EnvSection(15, 1, 2)]);
+
+        Assert.NotNull(SoundDesign.CheckMany([a, b]));
+        Assert.Null(SoundDesign.CheckMany([a, b with { EnvNumber = 2 }]));
+        Assert.NotNull(SoundDesign.CheckMany(Enumerable.Repeat(Tone(1, 10), 13).ToList()));
     }
 }
