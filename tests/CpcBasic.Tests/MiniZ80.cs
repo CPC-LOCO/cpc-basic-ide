@@ -218,6 +218,7 @@ internal sealed partial class MiniZ80
     /// <summary>Valeurs données à CAS NOISY (&amp;BC6B) : 0 = messages de la cassette, sinon pas de messages (D224).</summary>
     public readonly List<byte> Noisy = new();
     string outFileName = "";
+    int outHeader = 0x3800;                                  // D267 : en-tête rendu par CAS OUT OPEN
     string inFileName = "";
     List<byte>? fileOut;
     List<byte>? fileIn;
@@ -790,6 +791,9 @@ internal sealed partial class MiniZ80
                         outFileName = FileName();
                         fileOut = Files[outFileName] = new();
                         FileHeaders.Remove(outFileName);
+                        outHeader = DE;                    // HL = en-tête du fichier (ici dans la zone donnée) ; type 18
+                        Memory[outHeader + 18] = 0x16;
+                        HL = (ushort)outHeader;
                         CarryFlag = true;
                         break;
                     case 0xBC98:                                                                    // CAS OUT DIRECT (D085)
@@ -806,7 +810,12 @@ internal sealed partial class MiniZ80
                     case 0xBC68: TapeSpeeds.Add((HL, A)); break;                                    // CAS SET SPEED
                     case 0xBC6B: Noisy.Add(A); break;                                               // CAS NOISY (D224)
                     case 0xBC95: fileOut!.Add(A); CarryFlag = true; break;                          // CAS OUT CHAR
-                    case 0xBC8F: fileOut = null; CarryFlag = true; break;                           // CAS OUT CLOSE
+                    case 0xBC8F:                                                                    // CAS OUT CLOSE
+                        if (fileOut is not null && Memory[outHeader + 18] == 2 && !FileHeaders.ContainsKey(outFileName))
+                            FileHeaders[outFileName] = (2, 0);   // D267 : type changé dans l'en-tête (PACK)
+                        fileOut = null;
+                        CarryFlag = true;
+                        break;
                     case 0xBC77:                                                                    // CAS IN OPEN
                         inFileName = FileName();
                         CarryFlag = Files.TryGetValue(inFileName, out fileIn);

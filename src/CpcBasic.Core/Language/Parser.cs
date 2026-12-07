@@ -35,7 +35,7 @@ public static class Parser
         "RUN", "CHAIN", "MERGE", "TRON", "TROFF",
         "XPOS", "YPOS", "TEST", "TESTR", "KEY", "HIMEM", "FRE", "UNT", "WAIT", "DEF", "FN", "ERASE", "DERR", "WIDTH", "FRAME", "CURSOR", "COPYCHR$", "DEC$", "GRAPHICS", "FILL", "PAINT", "MASK",
         "DEFSPR", "SPRITE", "SELECT", "CASE", "VROOM", "BOOM", "SHOT", "FALL", "WAVE", "PAUSE", "CLIC", "ACCEPT", "SCROLL", "DECLARE", "OPTION", "EXPLICIT",
-        "TYPO", "DEFTYPO", "BLOC"];
+        "TYPO", "DEFTYPO", "BLOC", "PACK", "UNPACK"];
 
     // Tous les mots du Locomotive BASIC (D058) : un mot pas encore disponible ici ne peut pas devenir un nom de tableau
     // (sinon SIN(3) serait pris pour la case 3 d'un tableau SIN, sans aucun message).
@@ -945,6 +945,51 @@ public static class Parser
                     return SkipToStatementEnd(tokens, pos);
                 }
                 statements.Add(new SaveStatement(t.Line, fileName, values[0], values[1], values.Count > 2 ? values[2] : null));
+                return pos;
+            }
+
+            case "PACK" or "UNPACK":                    // D267 : PACK nom, adresse [, longueur] ou [, x, y, larg, haut]
+            {
+                pos++;
+                Token nameStart = tokens[pos];
+                Expression? fileName = ParseAnyExpression(tokens, ref pos, diagnostics);
+                if (fileName is null)
+                    return SkipToStatementEnd(tokens, pos);
+                if (!Types.IsString(fileName))
+                {
+                    diagnostics.Add(new Diagnostic(DiagnosticCode.TypeMismatch, nameStart.Line,
+                                                   $"{t.Text} attend le nom du fichier, entre guillemets"));
+                    return SkipToStatementEnd(tokens, pos);
+                }
+                var values = new List<Expression>();
+                while (tokens[pos].Kind == TokenKind.Comma && values.Count < 6)
+                {
+                    pos++;
+                    Expression? value = ParseExpression(tokens, ref pos, diagnostics);
+                    if (value is null)
+                        return SkipToStatementEnd(tokens, pos);
+                    values.Add(value);
+                }
+                if (t.Text == "UNPACK")
+                {
+                    if (values.Count is not (0 or 1 or 3))
+                    {
+                        diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, t.Line,
+                            "UNPACK \"NOM\" (à sa place), UNPACK \"NOM\", adresse ou UNPACK \"NOM\", adresse, x, y (le coin en haut à gauche)"));
+                        return SkipToStatementEnd(tokens, pos);
+                    }
+                    statements.Add(new UnpackStatement(t.Line, fileName, values.Count >= 1 ? values[0] : null,
+                                                       values.Count == 3 ? values[1] : null, values.Count == 3 ? values[2] : null));
+                    return pos;
+                }
+                if (values.Count is not (1 or 2 or 5))
+                {
+                    diagnostics.Add(new Diagnostic(DiagnosticCode.WrongArgumentCount, t.Line,
+                        "PACK \"NOM\", adresse (tout l'écran), PACK \"NOM\", adresse, longueur (un morceau de mémoire) " +
+                        "ou PACK \"NOM\", adresse, x, y, largeur, hauteur (un rectangle de l'écran)"));
+                    return SkipToStatementEnd(tokens, pos);
+                }
+                statements.Add(new PackStatement(t.Line, fileName, values));
                 return pos;
             }
 
@@ -4451,6 +4496,19 @@ public static class Parser
                     Uses(load.Name);
                     if (load.Address is not null)
                         Uses(load.Address);
+                    break;
+
+                case PackStatement pack:
+                    Uses(pack.Name);
+                    foreach (Expression value in pack.Values)
+                        Uses(value);
+                    break;
+
+                case UnpackStatement unpack:
+                    Uses(unpack.Name);
+                    foreach (Expression? value in new[] { unpack.Address, unpack.X, unpack.Y })
+                        if (value is not null)
+                            Uses(value);
                     break;
 
                 case SpeedWriteStatement speedWrite:

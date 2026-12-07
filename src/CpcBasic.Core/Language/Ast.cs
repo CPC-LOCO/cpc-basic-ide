@@ -490,6 +490,19 @@ public sealed record SaveStatement(int SourceLine, Expression Name, Expression S
 public sealed record LoadStatement(int SourceLine, Expression Name, Expression? Address) : Statement(SourceLine);
 
 /// <summary>
+/// PACK nom, adresse [, longueur] ou PACK nom, adresse, x, y, largeur, hauteur : compacte l'écran, un morceau de mémoire
+/// ou un rectangle de l'écran dans un fichier (D267). Values : 1, 2 ou 5 valeurs après le nom.
+/// </summary>
+public sealed record PackStatement(int SourceLine, Expression Name, IReadOnlyList<Expression> Values) : Statement(SourceLine);
+
+/// <summary>
+/// UNPACK nom [, adresse [, x, y]] : remet en mémoire un fichier fait par PACK (D267) ; avec x, y, un fichier d'écran
+/// est posé avec son coin en haut à gauche en x, y (points du MODE).
+/// </summary>
+public sealed record UnpackStatement(int SourceLine, Expression Name, Expression? Address, Expression? X = null, Expression? Y = null)
+    : Statement(SourceLine);
+
+/// <summary>
 /// |NOM [, valeurs] (commande RSX, Rsx = nom) ou CALL adresse, valeurs (lot K2, D089) : comme le firmware, A = nombre de
 /// valeurs, IX = la liste (2 octets chacune, la dernière en premier). Un texte passe l'adresse de sa fiche (comme @a$).
 /// </summary>
@@ -702,6 +715,8 @@ public static class AstWalker
         FileStatement { Name: not null } f => [f.Name],
         SaveStatement sv => new[] { sv.Name, sv.Start, sv.Length, sv.Entry }.OfType<Expression>(),
         LoadStatement ld => new[] { ld.Name, ld.Address }.OfType<Expression>(),
+        PackStatement pk => pk.Values.Prepend(pk.Name),
+        UnpackStatement up => new[] { up.Name, up.Address, up.X, up.Y }.OfType<Expression>(),
         SpeedWriteStatement sw => [sw.Value],
         RunFileStatement rf => [rf.Name],
         SpeedStatement sp => [sp.First, sp.Second],

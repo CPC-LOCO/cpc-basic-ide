@@ -92,6 +92,7 @@ public static class RuntimeLibrary
     public const string FallName = "Fall";              // FALL (D217) : voir FallRuntime
     public const string WaveName = "Wave";              // WAVE (D219) : voir WaveRuntime
     public const string PauseName = "Pause";            // PAUSE, CLIC (D222) : voir PauseRuntime
+    public const string PackName = "Pack";              // PACK, UNPACK (D267) : voir PackRuntime
     public const string LongName = "Long";              // entiers longs (D241) : voir LongRuntime
     public const string LongRealName = "LongReal";      // longs et nombres à virgule (D243) : voir LongRuntime
     public const string LongInputName = "LongInput";    // INPUT d'un long (D244) : voir LongRuntime
@@ -989,6 +990,7 @@ public static class RuntimeLibrary
         [FallName] = new RuntimeModule(FallName, [EffectsName], FallRuntime.Emit),
         [WaveName] = new RuntimeModule(WaveName, [EffectsName], WaveRuntime.Emit),
         [PauseName] = new RuntimeModule(PauseName, [], PauseRuntime.Emit),
+        [PackName] = new RuntimeModule(PackName, [FileCommonName, ErrorName], PackRuntime.Emit),
         [AcceptWheelName] = new RuntimeModule(AcceptWheelName, [], AcceptWheelRuntime.Emit),
         [ScrollName] = new RuntimeModule(ScrollName, [], ScrollRuntime.Emit),
         [TypoName] = new RuntimeModule(TypoName, [], TypoRuntime.Emit),

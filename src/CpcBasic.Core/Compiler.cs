@@ -149,7 +149,7 @@ public static class Compiler
             if (findData is null)
                 continue;
             string place = main ? "Ligne" : $"{name}.BAS, ligne";
-            foreach (LoadStatement load in program.Statements.OfType<LoadStatement>())
+            foreach (LoadStatement load in DataLoads(program))
             {
                 if (load.Name is not StringLiteralExpression literal)
                     continue;
@@ -366,7 +366,7 @@ public static class Compiler
         foreach ((string name, _, BasicProgram program, bool main) in compiled)
         {
             string place = main ? "Ligne" : $"{name}.BAS, ligne";
-            foreach (LoadStatement load in program.Statements.OfType<LoadStatement>())
+            foreach (LoadStatement load in DataLoads(program))
             {
                 if (load.Name is not StringLiteralExpression literal)
                 {
@@ -418,6 +418,15 @@ public static class Compiler
     /// D208 : un fichier avec ou sans en-tête AMSDOS (128 octets ; somme des octets 0 à 66 rangée en 67 et 68). Avec : type,
     /// adresses de chargement et de lancement, et longueur lus dans l'en-tête. Sans : fichier binaire, adresses à 0.
     /// </summary>
+    // Les fichiers à mettre avec le programme : ceux de LOAD (D209), et ceux d'UNPACK (D267), qui savent leur adresse
+    static IEnumerable<LoadStatement> DataLoads(BasicProgram program) =>
+        program.Statements.Select(st => st switch
+        {
+            LoadStatement load => load,
+            UnpackStatement unpack => new LoadStatement(unpack.SourceLine, unpack.Name, unpack.Address ?? new NumberExpression(0)),
+            _ => null
+        }).OfType<LoadStatement>();
+
     public static (int Type, int Load, int Exec, byte[] Content, bool Header) ReadAmsdos(byte[] file)
     {
         if (file.Length >= 128)

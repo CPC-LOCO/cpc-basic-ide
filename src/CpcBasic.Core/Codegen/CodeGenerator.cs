@@ -3163,6 +3163,7 @@ public static class CodeGenerator
                 || statement is StreamStatement { Stream: not null and not NumberExpression }
                 || statement is ScreenStatement { Command: "ZONE" or "SYMBOL" or "SYMBOL AFTER" }
                 || statement is FileStatement or SaveStatement or LoadStatement or SpeedWriteStatement or RunFileStatement
+                || statement is PackStatement or UnpackStatement
                 || statement is ExternalCallStatement { Rsx: not null } || statement is KeyStatement or KeyDefStatement
                 || statement is StreamStatement { Stream: NumberExpression { Value: 9 } }
                 || (statement is OnStatement onCheck && OnNeedsCheck(onCheck))
@@ -4394,6 +4395,58 @@ public static class CodeGenerator
                     emitter.CallLabel("rt_fb_load");
                     break;
 
+                case PackStatement pack:                // PACK nom, adresse [, longueur] ou [, x, y, larg, haut] (D267)
+                {
+                    if (options.Cartridge)
+                        break;                          // pas de disquette ni de cassette sur la console : rien
+                    required.Add(RuntimeLibrary.PackName);
+                    EmitExpression(pack.Values[0]);
+                    emitter.LdMemHl("rt_pk_PA");
+                    emitter.LdAImm(pack.Values.Count switch { 1 => 0, 2 => 1, _ => 2 });
+                    emitter.LdMemA("rt_pk_PK");
+                    if (pack.Values.Count == 2)
+                    {
+                        EmitExpression(pack.Values[1]);
+                        emitter.LdMemHl("rt_pk_PL");
+                    }
+                    else if (pack.Values.Count == 5)
+                    {
+                        string[] cells = ["rt_pk_PX", "rt_pk_PY", "rt_pk_PW", "rt_pk_PH"];
+                        for (int i = 0; i < 4; i++)
+                        {
+                            EmitExpression(pack.Values[i + 1]);
+                            emitter.LdMemHl(cells[i]);
+                        }
+                    }
+                    EmitString(pack.Name);
+                    emitter.CallLabel(PackRuntime.PackLabel);
+                    break;
+                }
+
+                case UnpackStatement unpack:            // UNPACK nom [, adresse [, x, y]] (D267)
+                {
+                    if (options.Cartridge)
+                        break;                          // la cartouche viendra à l'étape suivante
+                    required.Add(RuntimeLibrary.PackName);
+                    if (unpack.Address is not null)
+                    {
+                        EmitExpression(unpack.Address);
+                        emitter.LdMemHl("rt_pk_PA");
+                    }
+                    if (unpack.X is not null && unpack.Y is not null)
+                    {
+                        EmitExpression(unpack.X);
+                        emitter.LdMemHl("rt_pk_PX");
+                        EmitExpression(unpack.Y);
+                        emitter.LdMemHl("rt_pk_PY");
+                    }
+                    emitter.LdAImm(unpack.Address is null ? 0 : unpack.X is null ? 1 : 2);
+                    emitter.LdMemA("rt_pk_PHAS");
+                    EmitString(unpack.Name);
+                    emitter.CallLabel(PackRuntime.UnpackLabel);
+                    break;
+                }
+
                 case ExternalCallStatement external:    // |NOM, valeurs ou CALL adresse, valeurs (D089)
                 {
                     // Les valeurs sont posées sur la pile dans l'ordre : IX = pile = la dernière valeur, comme le BASIC
@@ -4492,7 +4545,8 @@ public static class CodeGenerator
                 case RestartStatement restart:          // RUN, RUN ligne (D090)
                     if (usesEvents)
                         emitter.CallLabel(RuntimeLibrary.EventsStopLabel);   // le compteur sera rebranché au départ
-                    if (program.Statements.Any(st => st is FileStatement or SaveStatement or LoadStatement or RunFileStatement))
+                    if (program.Statements.Any(st => st is FileStatement or SaveStatement or LoadStatement or RunFileStatement
+                                                     or PackStatement or UnpackStatement))
                     {
                         required.Add(RuntimeLibrary.FileCommonName);
                         emitter.CallLabel("rt_file_closeall");
