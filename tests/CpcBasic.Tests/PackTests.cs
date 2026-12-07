@@ -78,7 +78,7 @@ public class PackTests
             Assert.Equal(drawing[line..(line + 80)], restored[line..(line + 80)]);
         }
         Assert.True(packed.Length < 1200, $"{packed.Length} octets");
-        Assert.NotEqual(0xFF, packed[9]);                        // le jeton : un octet que le dessin n'utilise pas
+        Assert.NotEqual(0xFF, ScreenPack.TokenOf(packed));       // le jeton : un octet que le dessin n'utilise pas
     }
 
     [Fact]
@@ -171,6 +171,40 @@ public class PackTests
 
         Assert.Equal(ScreenPack.Pack(memory, ScreenPack.Block(0xC100, 300)), cpu.Files["M"]);
         Assert.Equal(memory[0xC100..(0xC100 + 300)], cpu.Memory[0xC400..(0xC400 + 300)]);
+    }
+
+    [Fact]
+    public void Aucun_octet_du_fichier_ne_vaut_1A()
+    {
+        // D269 : AMSDOS prend &1A pour la fin du fichier ; une image pleine de &1A, des suites de 26 octets pareils,
+        // des lignes pareilles sur 26 octets, une largeur de 26 : le fichier n'en contient jamais
+        var memory = new byte[0x10000];
+        for (int y = 0; y < 200; y++)
+        {
+            int line = 0xC000 + (y >> 3) * 80 + (y & 7) * 0x800;
+            for (int x = 0; x < 26; x++)
+                memory[line + x] = 0x1A;
+            for (int x = 30; x < 56; x++)
+                memory[line + x] = (byte)(y % 3 == 0 ? 0x55 : x);
+            memory[line + 60] = (byte)y;
+        }
+        foreach (ScreenPack.Area area in new[] { ScreenPack.Full(0xC000), ScreenPack.Rectangle(0xC000, 1, 0, 26, 104, 26)!,
+                                                 ScreenPack.Block(0xC01A, 0x1A1A) })
+        {
+            byte[] packed = ScreenPack.Pack(memory, area);
+            Assert.DoesNotContain((byte)0x1A, packed);
+            var restored = new byte[0x10000];
+            Assert.True(ScreenPack.Unpack(packed, restored));
+            Assert.Equal(ScreenPack.Pack(restored, area), packed);   // même zone, même contenu
+        }
+
+        MiniZ80 cpu = Run("10 PACK \"F\",&C000", memory);
+        Assert.Equal(ScreenPack.Pack(memory, ScreenPack.Full(0xC000)), cpu.Files["F"]);
+        MiniZ80 back = Run("10 UNPACK \"F\"", files: new() { ["F"] = cpu.Files["F"].ToArray() });
+        var expected = new byte[0x10000];
+        ScreenPack.Unpack(cpu.Files["F"].ToArray(), expected);
+        Assert.Equal(Screen(expected), Screen(back.Memory));
+        Assert.Equal(memory[0xC000..0xC050], back.Memory[0xC000..0xC050]);
     }
 
     [Theory]

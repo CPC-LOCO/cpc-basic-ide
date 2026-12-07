@@ -169,6 +169,10 @@ public static class Compiler
             }
         }
 
+        // D269 : les fichiers lus octet par octet (UNPACK) ont l'en-tête qu'AMSDOS leur donnerait
+        var byCharacter = new HashSet<string>(programs.SelectMany(p => p.Program.Statements.OfType<UnpackStatement>())
+            .Select(u => u.Name).OfType<StringLiteralExpression>().Select(l => l.Text.Trim().ToUpperInvariant().TrimStart('!')),
+            StringComparer.Ordinal);
         var disk = new DiskImage();
         var tape = new TapeImage();
         var onDisk = new HashSet<string>(StringComparer.Ordinal);
@@ -209,7 +213,8 @@ public static class Compiler
                 {
                     try
                     {
-                        disk.AddFile(normal[..8].TrimEnd(), normal[8..].TrimEnd(), (AmsdosFileType)(type & 0xFF), loadAt, exec, content);
+                        disk.AddFile(normal[..8].TrimEnd(), normal[8..].TrimEnd(), (AmsdosFileType)(type & 0xFF), loadAt, exec, content,
+                                     byCharacter.Contains(tapeName));   // D269 : lu par UNPACK
                         data.Add(new LinkedProgram(found.Name, content.Length));
                     }
                     catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)

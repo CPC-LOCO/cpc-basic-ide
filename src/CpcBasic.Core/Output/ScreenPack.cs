@@ -12,14 +12,23 @@ namespace CpcBasic.Core.Output;
 /// des boîtes...). Le jeton est l'octet le plus grand que l'image n'utilise pas (255 si elle les utilise tous).
 /// Un rectangle de l'écran est lu ligne de points par ligne de points (la ligne suivante est à +&amp;800, ou revient
 /// au rang de caractères suivant), un morceau de mémoire d'un seul tenant.
-/// Fichier : « P », genre (0 mémoire, 1 écran), adresse de départ, début de l'écran (pour le déplacer), largeur en
-/// octets (ou longueur), nombre de lignes, jeton, puis les données. Cette classe sert de référence aux tests du module
-/// Z80 (PackRuntime), qui fait exactement les mêmes choix.
+/// Fichier : « P », puis, chaque octet en deux caractères de &amp;40 à &amp;4F (D269) : genre (0 mémoire, 1 écran), adresse
+/// de départ, début de l'écran (pour le déplacer), largeur en octets (ou longueur), nombre de lignes, jeton ; puis les
+/// données. Aucun octet du fichier ne vaut &amp;1A (D269) : AMSDOS y voit la fin du fichier quand il le lit octet par
+/// octet, même pour un fichier binaire (vu dans WinAPE). Un octet &amp;1A de l'image s'écrit « jeton, 0, 0 » ; un nombre
+/// de 26 devient 25 ; le jeton n'est jamais &amp;1A. Cette classe sert de référence aux tests du module Z80
+/// (PackRuntime), qui fait exactement les mêmes choix.
 /// </summary>
 public static class ScreenPack
 {
     public const byte Magic = (byte)'P';
-    public const int HeaderSize = 10;
+    public const int HeaderSize = 19;
+    public const byte EndOfFile = 0x1A;
+
+    /// <summary>Le jeton d'un fichier de PACK (lu dans son en-tête).</summary>
+    public static int TokenOf(byte[] data) => Nibbles(data, 17);
+
+    static int Nibbles(byte[] data, int at) => (data[at] & 15) << 4 | (data[at + 1] & 15);
 
     /// <summary>Ce qui est compacté : un rectangle de l'écran (Rect) ou un morceau de mémoire.</summary>
     public sealed record Area(bool Rect, int Start, int Base, int Width, int Rows);
@@ -81,27 +90,35 @@ public static class ScreenPack
         for (var c = new Cursor(area); !c.Done; c.Next())
             used[memory[c.Cur]] = true;
         int token = 255;
-        while (token > 0 && used[token])
+        while (token > 0 && (used[token] || token == EndOfFile))
             token--;
-        if (used[token])
+        if (used[token] || token == EndOfFile)
             token = 255;
 
-        var output = new List<byte>
-        {
-            Magic, (byte)(area.Rect ? 1 : 0), (byte)area.Start, (byte)(area.Start >> 8), (byte)area.Base, (byte)(area.Base >> 8),
-            (byte)area.Width, (byte)(area.Width >> 8), (byte)area.Rows, (byte)token
-        };
+        var output = new List<byte> { Magic };
+        foreach (int b in new[] { area.Rect ? 1 : 0, area.Start & 0xFF, area.Start >> 8, area.Base & 0xFF, area.Base >> 8,
+                                  area.Width & 0xFF, area.Width >> 8, area.Rows, token })
+            output.AddRange([(byte)(0x40 | b >> 4), (byte)(0x40 | b & 15)]);
         var cursor = new Cursor(area);
         while (!cursor.Done)
         {
             byte value = memory[cursor.Cur];
             int run = RunLength(memory, cursor);
             int above = AboveLength(memory, cursor);
+            if (run == EndOfFile)
+                run--;
+            if (above == EndOfFile)
+                above--;
             int count;
             if (above >= 3 && above >= run)
             {
                 output.AddRange([(byte)token, 0, (byte)above]);
                 count = above;
+            }
+            else if (value == EndOfFile)
+            {
+                output.AddRange([(byte)token, 0, 0]);          // l'octet &1A, sans l'écrire
+                count = 1;
             }
             else if (run >= 3 || value == token)
             {
@@ -167,9 +184,10 @@ public static class ScreenPack
     {
         if (data.Length < HeaderSize || data[0] != Magic)
             return false;
-        bool rect = data[1] != 0;
-        int start = data[2] | data[3] << 8, screen = data[4] | data[5] << 8;
-        int width = data[6] | data[7] << 8, rows = data[8], token = data[9];
+        int[] h = Enumerable.Range(0, 9).Select(i => Nibbles(data, 1 + 2 * i)).ToArray();
+        bool rect = h[0] != 0;
+        int start = h[1] | h[2] << 8, screen = h[3] | h[4] << 8;
+        int width = h[5] | h[6] << 8, rows = h[7], token = h[8];
         if (corner is { } place)
         {
             (int x, int y, int mode) = place;
@@ -202,6 +220,8 @@ public static class ScreenPack
             if (n == 0)
             {
                 int k = Get();
+                if (k == 0)
+                    Put(EndOfFile);
                 for (int i = 0; i < k && !c.Done; i++)
                     Put(memory[c.Above]);
             }

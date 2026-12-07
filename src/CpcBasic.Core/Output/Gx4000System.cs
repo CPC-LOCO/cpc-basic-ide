@@ -4633,6 +4633,8 @@ public static class Gx4000System
                 OR A                    ; pas de retenue
                 RET
         CNOK:   LD (&BEE0),HL
+                XOR A
+                LD (&BEF0),A            ; CAS IN CHAR : la lecture octet par octet commencera au début (D267)
                 LD DE,11
                 ADD HL,DE
                 LD A,(HL)               ; type
@@ -4762,6 +4764,78 @@ public static class Gx4000System
                 RET NZ
                 EI
                 RET
+        ; ---------- CAS IN CHAR (&BC80, D267 : UNPACK) : A = octet suivant du fichier ouvert, retenue ; à la fin :
+        ; pas de retenue. &BEF0 : lecture commencée (après CAS IN OPEN, qui ne s'en sert plus) ; &BEF2 : où lire dans la page ; &BEF1 : page ; &BEF4 : octets restants.
+        ; La page est branchée en &C000 le temps de lire un octet, interruptions coupées. ----------
+        CASCAR: PUSH HL
+                PUSH DE
+                PUSH BC
+                LD HL,(&BEE0)
+                LD A,H
+                OR L
+                JR Z,CCFIN              ; aucun fichier ouvert
+                LD A,(&BEF0)
+                OR A
+                JR NZ,CC1
+                LD BC,16                ; début de la lecture : longueur, page, place dans la page
+                ADD HL,BC
+                LD C,(HL)
+                INC HL
+                LD B,(HL)
+                INC HL
+                LD (&BEF4),BC
+                LD A,(HL)
+                LD (&BEF1),A
+                INC HL
+                LD A,(HL)
+                INC HL
+                LD H,(HL)
+                LD L,A
+                LD BC,&C000
+                ADD HL,BC
+                LD (&BEF2),HL
+                LD A,1
+                LD (&BEF0),A
+        CC1:    LD HL,(&BEF4)
+                LD A,H
+                OR L
+                JR Z,CCFIN              ; plus d'octets : fin du fichier
+                DEC HL
+                LD (&BEF4),HL
+                DI
+                LD A,(&BE06)
+                OR &80                  ; ROM haute branchée, mode gardé
+                LD B,&7F
+                OUT (C),A
+                LD A,(&BEF1)
+                LD B,&DF
+                OUT (C),A
+                LD HL,(&BEF2)
+                LD E,(HL)
+                INC HL
+                LD A,H
+                OR L
+                JR NZ,CC2
+                LD HL,&BEF1             ; fin de la page : la suivante
+                INC (HL)
+                LD HL,&C000
+        CC2:    LD (&BEF2),HL
+                LD A,(&BE06)
+                OR &88                  ; ROM haute coupée
+                LD B,&7F
+                OUT (C),A
+                CALL CDEI
+                LD A,E
+                POP BC
+                POP DE
+                POP HL
+                SCF
+                RET
+        CCFIN:  POP BC
+                POP DE
+                POP HL
+                XOR A                   ; pas de retenue
+                RET
         ; ---------- CAS IN CLOSE (&BC7A), CAS IN ABANDON (&BC7D) ----------
         CASFER: LD HL,0
                 LD (&BEE0),HL
@@ -4884,6 +4958,7 @@ public static class Gx4000System
                 DEFW &BD19,FLYB
                 DEFW &BC77,CASOUV       ; fichiers rangés dans la cartouche (D207)
                 DEFW &BC83,CASDIR
+                DEFW &BC80,CASCAR       ; octet par octet (UNPACK, D267)
                 DEFW &BC7A,CASFER
                 DEFW &BC7D,CASFER
                 DEFW 0

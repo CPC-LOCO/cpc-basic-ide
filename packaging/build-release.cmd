@@ -26,6 +26,9 @@ if errorlevel 1 goto erreur
 rem 0.8.0 : les fichiers de donnees des exemples (IMAGE.BIN pour charge.bas, LOAD, D208)
 copy "examples\*.bin" "%OUT%\examples\" >nul
 if errorlevel 1 goto erreur
+rem D269 : les images compactees des exemples (NOEL.CMP pour noel.bas, UNPACK)
+copy "examples\*.cmp" "%OUT%\examples\" >nul
+if errorlevel 1 goto erreur
 copy docs\COMPATIBILITE-LOCOMOTIVE.md "%OUT%\COMPATIBILITE.md" >nul
 if errorlevel 1 goto erreur
 copy packaging\LISEZMOI.txt "%OUT%\" >nul

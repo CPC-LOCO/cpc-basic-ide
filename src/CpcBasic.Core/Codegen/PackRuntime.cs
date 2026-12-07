@@ -19,7 +19,8 @@ namespace CpcBasic.Core.Codegen;
 /// haut à gauche, en points du MODE, pour un fichier d'écran seulement) ; HL = fiche du nom.</item>
 /// </list>
 /// Le fichier est écrit et lu octet par octet (CAS OUT CHAR, CAS IN CHAR) : aucune place en mémoire pour la version
-/// compactée. Il est noté binaire (type 2 dans l'en-tête, juste après CAS OUT OPEN). La ROM du haut est débranchée
+/// compactée. Il est noté binaire (type 2 dans l'en-tête, juste après CAS OUT OPEN) ; aucun de ses octets ne vaut &amp;1A,
+/// qu'AMSDOS prend pour la fin du fichier (D269 ; voir ScreenPack). La ROM du haut est débranchée
 /// pendant le travail (KL U ROM DISABLE) pour lire l'écran en &amp;C000.
 /// </summary>
 public static class PackRuntime
@@ -47,8 +48,8 @@ public static class PackRuntime
                 CALL TOKEN
                 LD A,80                 ; « P »
                 CALL OUTB
-                LD A,(RECT)
-                CALL OUTB
+                LD A,(RECT)             ; l'en-tête : chaque octet en deux caractères &40 à &4F (jamais &1A)
+                CALL OUTN
                 LD HL,(START)
                 CALL OUTHL
                 LD HL,(BASE)
@@ -56,16 +57,26 @@ public static class PackRuntime
                 LD HL,(WID)
                 CALL OUTHL
                 LD A,(ROWS)
-                CALL OUTB
+                CALL OUTN
                 LD A,(TOK)
-                CALL OUTB
+                CALL OUTN
                 CALL INIT
         PLOOP:  LD A,(DONE)
                 OR A
-                JR NZ,PEND
+                JP NZ,PEND
                 CALL RUNLEN             ; RUN : octets pareils (VAL : l'octet)
                 CALL ABVLEN             ; ABL : octets pareils à la ligne du dessus
-                LD A,(ABL)
+                LD HL,RUN               ; un nombre ne vaut jamais 26 (&1A) : 25
+                LD A,(HL)
+                CP 26
+                JR NZ,PC1
+                DEC (HL)
+        PC1:    LD HL,ABL
+                LD A,(HL)
+                CP 26
+                JR NZ,PC2
+                DEC (HL)
+        PC2:    LD A,(ABL)
                 CP 3
                 JR C,PNOA
                 LD B,A
@@ -81,7 +92,18 @@ public static class PackRuntime
                 CALL OUTB
                 LD A,(ABL)
                 JR PADV
-        PNOA:   LD A,(RUN)
+        PNOA:   LD A,(VAL)
+                CP 26
+                JR NZ,PNOA1
+                LD A,(TOK)              ; l'octet &1A : jeton, 0, 0
+                CALL OUTB
+                XOR A
+                CALL OUTB
+                XOR A
+                CALL OUTB
+                LD A,1
+                JR PADV
+        PNOA1:  LD A,(RUN)
                 CP 3
                 JR NC,PRUN
                 LD A,(VAL)
@@ -105,15 +127,26 @@ public static class PackRuntime
                 CALL NEXT
                 POP BC
                 DJNZ PADV1
-                JR PLOOP
+                JP PLOOP
         PEND:   LD A,(ROMST)
                 CALL &B90C              ; KL ROM RESTORE
                 CALL &BC8F              ; CAS OUT CLOSE
                 JP NC,FAIL
                 RET
         OUTHL:  LD A,L
-                CALL OUTB
+                CALL OUTN
                 LD A,H
+        OUTN:   PUSH AF                 ; A en deux caractères : &40 + quatre bits du haut, &40 + quatre bits du bas
+                RRCA
+                RRCA
+                RRCA
+                RRCA
+                AND 15
+                OR &40
+                CALL OUTB
+                POP AF
+                AND 15
+                OR &40
         OUTB:   CALL &BC95              ; CAS OUT CHAR
                 JP NC,FAIL
                 RET
@@ -259,10 +292,12 @@ public static class PackRuntime
                 JR TK1
         TK2:    LD C,255
         TK3:    LD A,C
+                CP 26
+                JR Z,TK6                ; jamais &1A
                 CALL BITPOS
                 AND (HL)
                 JR Z,TK4                ; pas utilisé
-                LD A,C
+        TK6:    LD A,C
                 OR A
                 JR Z,TK5
                 DEC C
@@ -356,7 +391,7 @@ public static class PackRuntime
                 LD A,(ROMST)
                 CALL &B90C
                 JP TYPEERR
-        U0:     CALL GET
+        U0:     CALL GETN
                 LD (RECT),A
                 CALL GETHL
                 LD (START),HL
@@ -364,9 +399,9 @@ public static class PackRuntime
                 LD (BASE),HL
                 CALL GETHL
                 LD (WID),HL
-                CALL GET
+                CALL GETN
                 LD (ROWS),A
-                CALL GET
+                CALL GETN
                 LD (TOK),A
                 LD A,(PHAS)
                 OR A
@@ -440,7 +475,11 @@ public static class PackRuntime
                 JR ULOOP
         UABV:   CALL GET                ; 0, nombre : la ligne du dessus
                 OR A
-                JR Z,ULOOP
+                JR NZ,UABV1
+                LD A,26                 ; 0, 0 : l'octet &1A
+                CALL PUT
+                JR ULOOP
+        UABV1:
                 LD B,A
         UA1:    LD A,(DONE)
                 OR A
@@ -467,12 +506,23 @@ public static class PackRuntime
                 LD HL,(CUR)
                 LD (HL),E
                 JP NEXT
-        GETHL:  CALL GET
+        GETHL:  CALL GETN
                 PUSH AF
-                CALL GET
+                CALL GETN
                 LD H,A
                 POP AF
                 LD L,A
+                RET
+        GETN:   CALL GET                ; un octet écrit en deux caractères
+                RLCA
+                RLCA
+                RLCA
+                RLCA
+                AND &F0
+                LD B,A
+                CALL GET
+                AND 15
+                OR B
                 RET
         GET:    PUSH HL
                 PUSH DE

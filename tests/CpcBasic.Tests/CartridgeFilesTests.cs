@@ -323,4 +323,25 @@ public class CartridgeFilesTests
         Assert.Equal(image, cpu.Memory[0xC000..0x10000]);
         Assert.False(cpu.UpperRomEnabled);
     }
+
+    [Fact]
+    public void CAS_IN_CHAR_lit_le_fichier_octet_par_octet_meme_sur_deux_pages()
+    {
+        byte[] data = Pattern(20000, 7);                     // D267 : UNPACK lit ainsi le fichier
+        MiniZ80 cpu = Load(new Gx4000System.CartFile("IMAGE.CMP", 2, 0xC000, 0, data));
+        Open(cpu, "IMAGE.CMP");
+        var read = new List<byte>();
+        int entry = EntryOf(0xBC80);
+        for (int i = 0; i < data.Length; i++)
+        {
+            cpu.Call(entry);
+            Assert.True(cpu.CarryFlag);
+            read.Add(cpu.A);
+        }
+        cpu.Call(entry);
+
+        Assert.False(cpu.CarryFlag);                         // la fin du fichier
+        Assert.Equal(data, read);
+        Assert.False(cpu.UpperRomEnabled);
+    }
 }

@@ -2140,6 +2140,20 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Référence** : `src\CpcBasic.Core\Output\ScreenPack.cs` (mêmes choix que le module Z80 ; les tests comparent octet par octet). Exemple de taille : un écran vide fait moins de 300 octets.
 - Fait : `PackRuntime.cs` (nouveau), `ScreenPack.cs` (nouveau), `Ast.cs`, `Parser.cs`, `CodeGenerator.cs`, `RuntimeLibrary.cs`, `Compiler.cs` (DataLoads), `src\CpcIde\BasicColorizer.cs` ; simulateur des tests : CAS OUT OPEN rend l'en-tête (HL) et garde le type 2. Tests : `PackTests.cs`.
 
+## D268 : UNPACK sur la cartouche GX4000 (7 déc. 2026) (étape 2 de D267 ; en cours d'essai)
+
+- **Notre système de la cartouche** répond maintenant à CAS IN CHAR (&BC80) : l'octet suivant du fichier ouvert, lu dans sa page de la cartouche (branchée en &C000 le temps d'un octet, interruptions coupées), page suivante au bout de 16 Ko ; à la fin, pas de retenue. Variables : &BEF0 (lecture commencée, remis à 0 par CAS IN OPEN, qui ne s'en sert plus ensuite), &BEF2 (où lire dans la page) ; d'abord &BEF6 et &BEF7, mais trop près de la pile (le test, dont la pile est en &BF00, les écrasait) ; &BEF1 et &BEF4 comme CAS IN DIRECT.
+- **UNPACK** se compile aussi pour la cartouche (Ctrl+F5) : les fichiers d'UNPACK écrits en clair sont rangés dans la cartouche, comme ceux de LOAD (D208). PACK ne fait toujours rien sur la cartouche.
+- Fait : `Gx4000System.cs` (CASCAR, table des adresses), `CodeGenerator.cs`. Test : `CartridgeFilesTests.cs` (20 000 octets lus sur deux pages).
+- **Projet décidé avec l'utilisateur :** le coloriage est coupé en deux programmes : `examples\noeldess.bas` (le dessin des formes, gardé pour d'autres projets de coloriage, qui finit par PACK "NOEL.CMP") et `examples\noel.bas` (le coloriage seul, qui commence par UNPACK "NOEL.CMP").
+
+## D269 : PACK et UNPACK, jamais d'octet &1A, et l'en-tête des fichiers lus octet par octet (7 déc. 2026) (essai de noel.bas dans WinAPE ; complète D267 ; Validé le 7 déc. 2026 : 2779 tests réussis ; NOEL.CMP refait par noeldess.bas (2 933 octets, aucun &1A), noel.bas dans WinAPE : l'image arrive d'un coup, coloriage et message comme avant)
+
+- **Ce qui s'est passé :** noel.bas compilé (15 497 octets au lieu de 25 412 ; NOEL.CMP fait par noeldess.bas, 2 921 octets, mis sur la disquette par F5) : « File type error in 40 » : le premier octet lu n'était pas « P ». Avec l'en-tête d'origine écrit par AMSDOS (disquette d'essai essais\noelhdr.dsk), l'image commençait à s'afficher puis « EOF met in 40 », juste à l'endroit du premier octet &1A des données (le 391e).
+- **1. Jamais d'octet &1A dans un fichier de PACK** : AMSDOS prend &1A pour la fin du fichier quand il le lit octet par octet (CAS IN CHAR), même noté binaire. L'en-tête (après « P ») s'écrit en deux caractères par octet, de &40 à &4F ; un octet &1A de l'image s'écrit « jeton, 0, 0 » ; un nombre de 26 devient 25 ; le jeton n'est jamais &1A. Les fichiers faits avant (TEST.CMP, NOEL.CMP...) sont à refaire avec PACK.
+- **2. En-tête des fichiers d'UNPACK mis sur la disquette par F5** : comme celui qu'écrit AMSDOS pour un fichier écrit octet par octet (octets &13 et &18 à 0, seule la longueur réelle en &40). Avec ces longueurs remplies, AMSDOS rendait de mauvais octets.
+- Fait : `ScreenPack.cs` (HeaderSize 19, TokenOf), `PackRuntime.cs` (OUTN, GETN, &1A), `DiskImage.cs` (byCharacter), `Compiler.cs`. Test : `PackTests.cs` (une image pleine de &1A, des suites de 26).
+
 ---
 
 ## Notes de fin de session (modèle)

@@ -50,14 +50,17 @@ public sealed class DiskImage
     /// <summary>Ajoute un fichier à la disquette.</summary>
     /// <param name="name">Nom, 8 caractères au plus (mis en majuscules).</param>
     /// <param name="extension">Extension, 3 caractères au plus (mise en majuscules).</param>
+    /// <param name="byCharacter">D269 : fichier lu octet par octet (UNPACK) : en-tête comme celui qu'écrit AMSDOS pour un
+    /// fichier écrit octet par octet (longueurs des octets &amp;13 et &amp;18 à 0, seule la longueur réelle en &amp;40) ;
+    /// avec les longueurs remplies, AMSDOS rendait de mauvais octets (vu dans WinAPE).</param>
     public void AddFile(string name, string extension, AmsdosFileType type,
-                        int loadAddress, int execAddress, byte[] content)
+                        int loadAddress, int execAddress, byte[] content, bool byCharacter = false)
     {
         string cleanName = CleanName(name, 8, nameof(name));
         string cleanExt = CleanName(extension, 3, nameof(extension));
         fileNames.Add($"{cleanName}.{cleanExt}");
 
-        byte[] header = BuildHeader(cleanName, cleanExt, type, loadAddress, execAddress, content.Length);
+        byte[] header = BuildHeader(cleanName, cleanExt, type, loadAddress, execAddress, content.Length, byCharacter);
         AddRaw(cleanName, cleanExt, [.. header, .. content]);
     }
 
@@ -161,15 +164,17 @@ public sealed class DiskImage
     }
 
     static byte[] BuildHeader(string name, string ext, AmsdosFileType type,
-                              int loadAddress, int execAddress, int length)
+                              int loadAddress, int execAddress, int length, bool byCharacter = false)
     {
         byte[] h = new byte[FileHeaderSize];
         Encoding.ASCII.GetBytes(name.PadRight(8)).CopyTo(h, 0x01);
         Encoding.ASCII.GetBytes(ext.PadRight(3)).CopyTo(h, 0x09);
         h[0x12] = (byte)type;
-        ByteUtil.SetWord(h, 0x13, length);
+        if (!byCharacter)
+            ByteUtil.SetWord(h, 0x13, length);
         ByteUtil.SetWord(h, 0x15, loadAddress);
-        ByteUtil.SetWord(h, 0x18, length);
+        if (!byCharacter)
+            ByteUtil.SetWord(h, 0x18, length);
         ByteUtil.SetWord(h, 0x1A, execAddress);
         h[0x40] = (byte)(length & 0xFF);                    // longueur réelle sur 3 octets
         h[0x41] = (byte)((length >> 8) & 0xFF);

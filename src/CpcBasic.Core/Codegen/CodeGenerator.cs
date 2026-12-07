@@ -4425,9 +4425,7 @@ public static class CodeGenerator
 
                 case UnpackStatement unpack:            // UNPACK nom [, adresse [, x, y]] (D267)
                 {
-                    if (options.Cartridge)
-                        break;                          // la cartouche viendra à l'étape suivante
-                    required.Add(RuntimeLibrary.PackName);
+                    required.Add(RuntimeLibrary.PackName);   // sur la cartouche : fichiers rangés dans la cartouche (D267)
                     if (unpack.Address is not null)
                     {
                         EmitExpression(unpack.Address);
