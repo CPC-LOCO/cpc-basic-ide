@@ -2121,6 +2121,15 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - Pas de rendez-vous entre canaux ni de sons retenus (valeurs 8 à 64 du premier nombre de SOUND) dans l'éditeur.
 - Fait : `SoundDesign.cs` (Schedule, TotalLength, RenderMany, LinesMany, CheckMany ; Render passe par RenderMany), `SoundEditorWindow.cs`. Tests : `SoundDesignTests.cs` (+5).
 
+## D266 : coloriage de Noël, le message et la ligne du bas (7 déc. 2026) (remarques de l'utilisateur après ses essais ; complète D260 ; Validé le 7 déc. 2026 dans WinAPE : « Je valide cette fois ! »)
+
+- **Touches déjà tapées oubliées** avant d'écrire le message (CLEAR INPUT) : les lettres tapées avant le clic, et l'ESPACE du clic, n'apparaissent plus.
+- **Ligne du bas en petits caractères TYPO** (idée de l'utilisateur : la rangée des couleurs moins haute, la place gardée en bas pour les messages) : cases des couleurs de 185 à 190, pointeur limité à 190 ; en temps normal « ESPACE=COLORIER S=SAUVER N=NOUVEAU » (N : nouveau dessin), pendant la frappe « ENTREE=LIGNE SUIV. LIGNE VIDE=FIN » (BLOC 0,192,136,8, 34 petits caractères).
+- **Fin du message :** ENTRÉE sur une ligne vide (pas besoin de remplir les 6 lignes). ESC écarté : c'est la touche d'arrêt du CPC, et ACCEPT TYPO ne change pas (choix de l'utilisateur : « on ne touche pas à TYPO »).
+- **Largeur :** un BLOC est arrondi à des cases de 8 points en MODE 0 (68 donnait 64, soit 16 petits caractères, et le curseur passait à la ligne). Pendant la frappe : BLOC 78,24,72,48 (18 petits caractères : 17 lettres et le curseur), qui touche le bord droit du cadre ; après la frappe, la zone est effacée, chaque ligne réécrite au milieu (au demi-caractère près, sans dépasser à droite : une ligne de 17 lettres part de 0, sinon sa dernière lettre passait au début de la ligne suivante), puis le cadre est redessiné.
+- **Cadre agrandi d'un octet à gauche** (BOX 69,14,155,80 et 75,20,149,74) pour que les lettres ne touchent plus son bord ; la saisie ne bouge pas.
+- Fait : `examples\noel.bas`.
+
 ---
 
 ## Notes de fin de session (modèle)

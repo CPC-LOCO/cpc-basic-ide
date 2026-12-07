@@ -18,7 +18,7 @@
 172 IF J AND 8 THEN XP=XP+S
 174 IF J AND 1 THEN YP=YP-2*S
 176 IF J AND 2 THEN YP=YP+2*S
-180 XP=CLAMP(XP,0,155):YP=CLAMP(YP,0,191):SPRITE 1,XP,YP
+180 XP=CLAMP(XP,0,155):YP=CLAMP(YP,0,190):SPRITE 1,XP,YP
 190 IF (J AND 16)=0 THEN F=0:GOTO 200
 195 IF F=0 THEN F=1:GOSUB 7000
 200 IF INKEY(60)>=0 THEN GOSUB 7500
@@ -94,24 +94,27 @@
 3220 PX=127:PY=110:PW=14:PH=10:GOSUB 2100
 3230 RETURN
 4000 REM ===== Le cadre du message, avec un noeud en haut =====
-4010 BOX 71,14,155,80,15:BOX 77,20,149,74,15
+4010 BOX 69,14,155,80,15:BOX 75,20,149,74,15:REM agrandi d'un octet a gauche : les lettres ne touchent plus le bord
 4020 CX=113:YL=14:GOSUB 2200
 4030 REM au debut, le cadre dit quoi faire
-4040 GRAPHICS PEN 15:BLOC 80,24,68,48,0
+4040 GRAPHICS PEN 15:BLOC 82,24,64,48,0
 4050 TYPO "   Cliquez ici",0,8;:TYPO "  pour ecrire",0,16;:TYPO "  votre message",0,24;
 4060 RETURN
 6000 REM ===== Les encres : 0 a 12 pour colorier, 14 le pointeur (clignote), 15 les contours =====
 6010 RESTORE 6030:FOR I=0 TO 12:READ K:INK I,K:NEXT
 6020 INK 14,6,24:INK 15,0:RETURN
 6030 DATA 26,6,3,15,24,18,9,20,2,1,8,16,13
-6100 REM ===== La palette en bas : 13 couleurs, et la couleur choisie en grand =====
+6100 REM ===== La palette en bas : 13 couleurs, la couleur choisie en grand, et dessous les touches =====
 6110 X=0:Y=183:X2=159:Y2=183:GOSUB 500
-6120 FOR I=0 TO 12:BOX 2+I*10,186,10+I*10,197,15,I:NEXT
-6130 C=1:BOX 136,185,157,198,15,C:RETURN
+6120 FOR I=0 TO 12:BOX 2+I*10,185,10+I*10,190,15,I:NEXT
+6130 C=1:BOX 136,185,157,198,15,C
+6140 H$="ESPACE=COLORIER S=SAUVER N=NOUVEAU":GOSUB 6200:RETURN
+6200 REM La ligne du bas (34 petits caracteres) : les touches a utiliser
+6210 GRAPHICS PEN 15:BLOC 0,192,136,8,0:TYPO H$;:RETURN
 7000 REM ===== Un clic (ESPACE ou FEU) =====
 7010 SPRITE 1:REM on cache le pointeur : il ne doit jamais etre colorie
 7020 IF YP>=184 THEN GOSUB 7100:GOTO 7060
-7030 IF XP>=78 AND XP<=148 AND YP>=21 AND YP<=73 THEN GOSUB 7200:GOTO 7060
+7030 IF XP>=76 AND XP<=148 AND YP>=21 AND YP<=73 THEN GOSUB 7200:GOTO 7060
 7040 T=TEST(XP*4,398-YP*2)
 7050 IF T<>15 AND T<>14 AND T<>C THEN MOVE XP*4,398-YP*2:PAINT C
 7060 SPRITE 1,XP,YP:RETURN
@@ -119,12 +122,18 @@
 7110 I=(XP-2)ç10:IF XP<2 OR I>12 THEN RETURN
 7120 IF (XP-2) MOD 10>8 THEN RETURN
 7130 C=I:BOX 136,185,157,198,15,C:SOUND 1,100,5,12:RETURN
-7200 REM Le message : le cadre s'efface (couleur choisie), puis 6 lignes de 17 lettres au clavier
-7210 BOX 78,21,148,73,C,C
-7220 GRAPHICS PEN 15:BLOC 80,24,68,48,C
-7230 FOR L=1 TO 6:ACCEPT TYPO P$,17,"",M$(L):NEXT
-7240 BLOC 80,24,68,48,C:REM on le recrit, chaque ligne au milieu
-7250 FOR L=1 TO 6:TYPO SPACE$((17-LEN(M$(L)))ç2)+M$(L),0,(L-1)*8;:NEXT
+7200 REM Le message : le cadre s'efface (couleur choisie), puis 6 lignes de 17 lettres au plus ; une ligne vide finit
+7205 REM (le bloc fait 18 petits caracteres : 17 lettres et le curseur ; il touche le bord droit, redessine a la fin)
+7210 BOX 76,21,148,73,C,C
+7215 H$="ENTREE=LIGNE SUIV. LIGNE VIDE=FIN":GOSUB 6200
+7220 GRAPHICS PEN 15:BLOC 78,24,72,48,C
+7230 CLEAR INPUT:FOR L=1 TO 6:M$(L)="":NEXT:REM les touches deja tapees sont oubliees
+7235 L=1:WHILE L<=6:ACCEPT TYPO P$,17,"",M$(L):IF M$(L)="" THEN L=7 ELSE L=L+1
+7238 WEND:REM une ligne vide finit le message
+7240 BLOC 78,24,72,48,C:REM on efface la saisie et on recrit chaque ligne au milieu
+7250 FOR L=1 TO 6:N=LEN(M$(L)):TYPO M$(L),MIN((72-N*4)ç2,72-((N+1)ç2)*8),(L-1)*8;:NEXT:REM au milieu, sans depasser a droite
+7252 BOX 75,20,149,74,15:REM le bord droit du cadre, efface par le bloc
+7255 H$="ESPACE=COLORIER S=SAUVER N=NOUVEAU":GOSUB 6200
 7260 RETURN
 7500 REM ===== S : sauver l'image (sur la cartouche GX4000, rien ne se passe) =====
 7510 SPRITE 1:SAVE "DESSIN",B,&C000,&4000:SPRITE 1,XP,YP
