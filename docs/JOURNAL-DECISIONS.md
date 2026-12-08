@@ -2164,7 +2164,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Fichiers :** version 0.12.0 dans `Directory.Build.props` et `packaging\build-release.cmd` (qui copie aussi `examples\*.cmp`, D269) ; `packaging\LISEZMOI.txt` (menu Outils ; « Nouveau dans la 0.12.0 ») ; README (français et anglais) ; `.github\TESTEURS.md`.
 - **Paquet construit (8 déc. 2026) :** `release\CpcBasic-0.12.0-win-x64.zip`, SHA256 8d99f45ba1a2293bbbc4544a4bb50073819cf3abdc063e77a6ba89a5d8a47c02 (même somme chez l'utilisateur et ici) ; contenu vérifié : 500 fichiers, 140 exemples (dont noeldess.bas, noel.bas et NOEL.CMP), 126 pages de la bible (dont PACK.md), bibliothèque GRAPHIQUE, LISEZMOI en version 0.12.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
 - **Essayé par l'utilisateur (8 déc. 2026) :** « À propos » affiche 0.12.0 ; éditeur de bruitages ; noel.bas du paquet compilé (15 587 octets), NOEL.CMP mis sur la disquette et la cassette.
-- **Reste :** commit, publication GitHub (pre-release v0.12.0).
+- **Publiée (8 déc. 2026) :** pre-release GitHub v0.12.0, « CPC BASIC IDE 0.12.0 (version de test) », commit a1118a2 ; la somme de contrôle affichée par GitHub est la même.
 
 ---
 
