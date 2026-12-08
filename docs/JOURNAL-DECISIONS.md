@@ -2158,6 +2158,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 
 - `docs\bible\PACK.md` : les six écritures, les valeurs, ce qu'il faut savoir (nombre de valeurs, taille, x, y, couleurs pas dans le fichier, fichiers du dossier mis par F5, « ! »), un exemple (une boîte compactée puis posée à sa place et en 170,100), la cartouche, les erreurs possibles. Ajoutée au sommaire (chapitre 7, après LOAD) ; LOAD renvoie à PACK. L'exemple est compilé par BibleTests ; Maj+F1 sur PACK ou UNPACK ouvre la page (titre « PACK, UNPACK »).
 
+## D271 : préparation de la version 0.12.0 (8 déc. 2026) (choix de l'utilisateur : « publions »)
+
+- **Contenu :** éditeur de bruitages (D262 à D265), coloriage de Noël retouché (D266), PACK et UNPACK (D267 à D270), coloriage coupé en noeldess.bas et noel.bas avec NOEL.CMP ; notes dans `docs\RELEASE-NOTES-0.12.0.md`.
+- **Fichiers :** version 0.12.0 dans `Directory.Build.props` et `packaging\build-release.cmd` (qui copie aussi `examples\*.cmp`, D269) ; `packaging\LISEZMOI.txt` (menu Outils ; « Nouveau dans la 0.12.0 ») ; README (français et anglais) ; `.github\TESTEURS.md`.
+- **Paquet construit (8 déc. 2026) :** `release\CpcBasic-0.12.0-win-x64.zip`, SHA256 8d99f45ba1a2293bbbc4544a4bb50073819cf3abdc063e77a6ba89a5d8a47c02 (même somme chez l'utilisateur et ici) ; contenu vérifié : 500 fichiers, 140 exemples (dont noeldess.bas, noel.bas et NOEL.CMP), 126 pages de la bible (dont PACK.md), bibliothèque GRAPHIQUE, LISEZMOI en version 0.12.0, pas de ROM, pas de .dsk, .cdt ni .cpr.
+- **Essayé par l'utilisateur (8 déc. 2026) :** « À propos » affiche 0.12.0 ; éditeur de bruitages ; noel.bas du paquet compilé (15 587 octets), NOEL.CMP mis sur la disquette et la cassette.
+- **Reste :** commit, publication GitHub (pre-release v0.12.0).
+
 ---
 
 ## Notes de fin de session (modèle)

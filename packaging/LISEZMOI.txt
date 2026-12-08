@@ -1,4 +1,4 @@
-CPC BASIC IDE - version 0.11.0 (version de test)
+CPC BASIC IDE - version 0.12.0 (version de test)
 =================================================
 
 Un editeur colore et un compilateur pour un BASIC evolue, derive du
@@ -36,7 +36,8 @@ Barre de menus (touche Alt, puis la lettre soulignee) :
   Outils    Editeur de caracteres (lignes SYMBOL), Editeur de sprites
             (lignes DEFSPR, avec un apercu) : dessinez, choisissez un
             numero de ligne, puis "Ajouter au programme" (nouveau dans la
-            0.9.0)
+            0.9.0) ; Editeur de bruitages (nouveau dans la 0.12.0 :
+            lignes SOUND, ENV et ENT, ecoutees tout de suite sur le PC)
   Options   reglages F8, F9, F11, chargeur BASIC, Retour a la ligne
             automatique, messages d'erreur dans l'ordre des rangees,
             contraste eleve (Ctrl+H),
@@ -147,6 +148,30 @@ IF ... END IF sur plusieurs lignes, SELECT CASE, BOX, PAINT, CLAMP,
 RANDOM, HIBYTE, LOBYTE, CIRCLE, ELLIPSE, ISIN, ICOS, DEBUG, les sprites
 (DEFSPR, SPRITE, COLLIDE), les effets sonores (ci-dessous), et STAR
 (bibliotheque GRAPHIQUE, voir le point 6).
+
+Nouveau dans la 0.12.0 :
+  PACK "NOM",adresse       compacte tout l'ecran dans un fichier
+  PACK "NOM",adresse,longueur          un morceau de memoire
+  PACK "NOM",adresse,x,y,largeur,hauteur   un rectangle de l'ecran
+                           (points du MODE, coin en haut a gauche)
+  UNPACK "NOM" [,adresse [,x,y]]
+                           remet l'image d'un coup, a sa place ou
+                           ailleurs (x, y) ; aussi sur cartouche.
+                           Un dessin en deux couleurs devient souvent
+                           dix fois plus petit. Les fichiers d'UNPACK
+                           du dossier vont sur la disquette, la
+                           cassette ou la cartouche, comme pour LOAD.
+  Menu Outils, Editeur de bruitages : canaux, note ou periode, duree,
+  volume, bruit ; le volume qui change (ENV) et la hauteur qui change
+  (ENT), avec leurs courbes et des modeles tout prets ; un bruitage de
+  plusieurs sons. "Ecouter" joue le son sur le PC (comme le CPC) ;
+  "Ajouter au programme" ecrit les lignes ENV, ENT et SOUND.
+  Le coloriage de Noel en deux programmes : noeldess.bas dessine les
+  contours et fait NOEL.CMP (PACK) ; noel.bas, le coloriage, l'affiche
+  d'un coup (UNPACK). Message : ENTREE sur une ligne vide le finit ; la
+  ligne du bas dit quelles touches utiliser.
+  Nouveaux mots reserves : PACK, UNPACK.
+Exemples : noeldess.bas, noel.bas (avec NOEL.CMP).
 
 Nouveau dans la 0.11.0 :
   BLOC x,y,largeur,hauteur [,papier]
