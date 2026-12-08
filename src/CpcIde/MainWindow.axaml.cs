@@ -1330,7 +1330,7 @@ public partial class MainWindow : Window
         foreach (string absent in result.Missing)
             done.Add(new MessageItem($"RUN \"{absent}\" : {absent}.BAS n'est pas dans le dossier ; ce programme n'est pas sur la disquette.", 0));
         foreach (LinkedProgram data in result.Data)       // D209
-            done.Add(new MessageItem($"Fichier mis sur la disquette et sur la cassette (LOAD) : {data.Name}, {data.BinarySize} octets.", 0));
+            done.Add(new MessageItem($"Fichier mis sur la disquette et sur la cassette (LOAD, UNPACK) : {data.Name}, {data.BinarySize} octets.", 0));
         if (result.Data.Count > 0)                        // D211
             done.Add(new MessageItem("Sur la cassette, chaque fichier suit son programme, dans l'ordre des LOAD : pour relire un fichier " +
                                      "déjà passé, il faut rembobiner la cassette, comme sur un vrai CPC.", 0));
@@ -1434,7 +1434,7 @@ public partial class MainWindow : Window
         foreach (string absent in result.Missing)
             items.Add(new MessageItem($"RUN \"{absent}\" : {absent}.BAS n'est pas dans le dossier ; ce programme n'est pas dans la cartouche.", 0));
         foreach (LinkedProgram data in result.Data)       // D208
-            items.Add(new MessageItem($"Fichier rangé dans la cartouche (LOAD) : {data.Name}, {data.BinarySize} octets.", 0));
+            items.Add(new MessageItem($"Fichier rangé dans la cartouche (LOAD, UNPACK) : {data.Name}, {data.BinarySize} octets.", 0));
         foreach (string absent in result.MissingData)
             items.Add(new MessageItem($"LOAD \"{absent}\" : ce fichier n'est pas dans le dossier du programme ; il n'est pas dans la cartouche.", 0));
         items.Add(new MessageItem("Dans AMSpiriT ou SugarBox (machine GX4000 ou CPC Plus), choisissez ce fichier comme cartouche, puis réinitialisez.", 0));

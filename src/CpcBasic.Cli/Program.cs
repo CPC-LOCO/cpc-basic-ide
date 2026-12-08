@@ -67,7 +67,7 @@ if (args[0] == "--gx4000")
         foreach (string absent in cartResult.Missing)
             Console.WriteLine($"RUN \"{absent}\" : {absent}.BAS introuvable ; ce programme n'est pas dans la cartouche.");
         foreach (LinkedProgram data in cartResult.Data)
-            Console.WriteLine($"Fichier rangé dans la cartouche (LOAD) : {data.Name}, {data.BinarySize} octets.");
+            Console.WriteLine($"Fichier rangé dans la cartouche (LOAD, UNPACK) : {data.Name}, {data.BinarySize} octets.");
         foreach (string absent in cartResult.MissingData)
             Console.WriteLine($"LOAD \"{absent}\" : fichier introuvable ; il n'est pas dans la cartouche.");
         cartResult.Cartridge.Save(cprOut);

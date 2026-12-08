@@ -2140,7 +2140,7 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Référence** : `src\CpcBasic.Core\Output\ScreenPack.cs` (mêmes choix que le module Z80 ; les tests comparent octet par octet). Exemple de taille : un écran vide fait moins de 300 octets.
 - Fait : `PackRuntime.cs` (nouveau), `ScreenPack.cs` (nouveau), `Ast.cs`, `Parser.cs`, `CodeGenerator.cs`, `RuntimeLibrary.cs`, `Compiler.cs` (DataLoads), `src\CpcIde\BasicColorizer.cs` ; simulateur des tests : CAS OUT OPEN rend l'en-tête (HL) et garde le type 2. Tests : `PackTests.cs`.
 
-## D268 : UNPACK sur la cartouche GX4000 (7 déc. 2026) (étape 2 de D267 ; en cours d'essai)
+## D268 : UNPACK sur la cartouche GX4000 (7 déc. 2026) (étape 2 de D267 ; Validé le 8 déc. 2026 : examples\noel.bas par Ctrl+F5 dans AMSpiriT : NOEL.CMP rangé dans la cartouche (2 933 octets), l'image arrive, coloriage et message à la manette marchent ; les messages de F5 et Ctrl+F5 disent maintenant « (LOAD, UNPACK) »)
 
 - **Notre système de la cartouche** répond maintenant à CAS IN CHAR (&BC80) : l'octet suivant du fichier ouvert, lu dans sa page de la cartouche (branchée en &C000 le temps d'un octet, interruptions coupées), page suivante au bout de 16 Ko ; à la fin, pas de retenue. Variables : &BEF0 (lecture commencée, remis à 0 par CAS IN OPEN, qui ne s'en sert plus ensuite), &BEF2 (où lire dans la page) ; d'abord &BEF6 et &BEF7, mais trop près de la pile (le test, dont la pile est en &BF00, les écrasait) ; &BEF1 et &BEF4 comme CAS IN DIRECT.
 - **UNPACK** se compile aussi pour la cartouche (Ctrl+F5) : les fichiers d'UNPACK écrits en clair sont rangés dans la cartouche, comme ceux de LOAD (D208). PACK ne fait toujours rien sur la cartouche.
