@@ -24,15 +24,15 @@ SCROLL x, y, largeur, hauteur, dx, dy [, boucle]
 10 REM SCROLL : un sol raye qui defile vers la gauche
 20 MODE 1:INK 0,1:INK 1,24:INK 2,20:INK 3,6
 30 FOR X=0 TO 300 STEP 20:BOX X,150,X+9,199,2,2:NEXT
-40 FOR I=1 TO 400
-50 SCROLL 0,150,320,50,-2,0,1
-60 NEXT
-70 LOCATE 1,25:PRINT "APPUYEZ SUR ESPACE";
-80 WHILE INKEY(47):WEND:WHILE INKEY(47)=0:WEND
+40 LOCATE 1,1:PRINT "ESPACE : ARRETER";
+50 WHILE INKEY(47)=0:WEND
+60 WHILE INKEY(47)
+70 SCROLL 0,150,320,50,-2,0,1
+80 WEND:WHILE INKEY(47)=0:WEND
 90 GOTO 20
 ```
 
-**Ce que vous verrez :** des bandes bleu clair en bas de l'écran qui défilent vers la gauche, sans fin.
+**Ce que vous verrez :** des bandes bleu clair en bas de l'écran qui défilent vers la gauche, jusqu'à ce que vous appuyiez sur ESPACE.
 
 ## Sur la cartouche GX4000
 

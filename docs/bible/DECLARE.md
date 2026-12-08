@@ -32,7 +32,7 @@ DECLARE nom [, nom ...]
 90 GOTO 40
 ```
 
-**Ce que vous verrez :** « JOUEUR 1 : 60 » la première fois (puis 120, 180… car SCORE n'est pas remis à 0).
+**Ce que vous verrez :** JOUEUR 1 : 60. Chaque appui sur ESPACE revient à la ligne 40 sans remettre SCORE à 0 : on voit ensuite JOUEUR 1 : 120, puis 180, et ainsi de suite.
 
 ## Erreurs possibles
 

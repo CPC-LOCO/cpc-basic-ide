@@ -1199,6 +1199,9 @@ public static class RuntimeLibrary
             e.LdHlLabel("rt_file_m4");
             e.JpLabel(ErrorLabel);
             e.Label("rt_file_quiet");
+            e.Label("rt_file_flush");                // les touches déjà tapées (ESPACE…) ne doivent pas faire repartir tout de suite (D272)
+            e.CallAddress(KmReadChar);
+            e.JrCLabel("rt_file_flush");
             e.CallAddress(KmWaitKey);
             e.JpAddress(0);
             // Fichier qui n'est pas du bon type (OPENIN d'un binaire, LOAD d'un texte ou d'un programme BASIC, D085)
@@ -2402,6 +2405,9 @@ public static class RuntimeLibrary
             e.CallLabel("rt_err_dec");
             e.LdHlLabel("rt_err_crlf");
             e.CallLabel(PrintStringLabel);
+            e.Label("rt_err_flush");                 // les touches déjà tapées ne doivent pas effacer le message (D272)
+            e.CallAddress(KmReadChar);
+            e.JrCLabel("rt_err_flush");
             e.CallAddress(KmWaitKey);
             e.JpAddress(0);
 

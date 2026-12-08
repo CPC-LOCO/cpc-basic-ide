@@ -32,7 +32,7 @@ BYTE nom [, nom ...]
 100 GOTO 50
 ```
 
-**Ce que vous verrez :** «  250  251  252  253  254  255  0  1 », puis « CARTE(3) = 200 ». (Le retour se fait à la ligne 50 : un deuxième DIM du même tableau arrêterait le programme.)
+**Ce que vous verrez :** 250 251 252 253 254 255 0 1 (après 255, l'octet repart à 0), puis CARTE(3) = 200. ESPACE revient à la ligne 50 : pas à la ligne 40, car refaire DIM d'un tableau déjà créé arrêterait le programme.
 
 ## Sur la cartouche GX4000
 

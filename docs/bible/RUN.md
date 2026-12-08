@@ -28,7 +28,7 @@ RUN "nom"
 60 RUN
 ```
 
-**Ce que vous verrez :** « N VAUT 1 » à chaque fois : RUN remet N à 0.
+**Ce que vous verrez :** N VAUT 1. Chaque appui sur ESPACE relance le programme depuis le début (RUN), et on voit encore N VAUT 1 : RUN remet les variables à zéro.
 
 ## Sur la cartouche GX4000
 

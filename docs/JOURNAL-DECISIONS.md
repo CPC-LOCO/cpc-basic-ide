@@ -2166,6 +2166,14 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Essayé par l'utilisateur (8 déc. 2026) :** « À propos » affiche 0.12.0 ; éditeur de bruitages ; noel.bas du paquet compilé (15 587 octets), NOEL.CMP mis sur la disquette et la cassette.
 - **Publiée (8 déc. 2026) :** pre-release GitHub v0.12.0, « CPC BASIC IDE 0.12.0 (version de test) », commit a1118a2 ; la somme de contrôle affichée par GitHub est la même.
 
+## D272 : vérification de la bible par lots ; message d'erreur qui ne disparaît plus (8 déc. 2026)
+
+- **Lots d'essai :** `essais\bible\fabrique.py` fait, pour chaque groupe de pages, des programmes `LOT1.bas`, `LOT2.bas`… : écran de titre avec « CE QUE VOUS DEVEZ VOIR » (tiré de la page), ESPACE lance l'exemple, le `GOTO` final devient `RUN "suivant"`, le dernier revient au premier ; un F5 compile tout le lot (choix de l'utilisateur : « les tester par lots entiers »). PRINT #8 laissé de côté (sans imprimante, il bloque).
+- **Chapitre 4 (Dessin) vérifié dans WinAPE :** 20 exemples bons ; SCROLL corrigé (défilement jusqu'à ESPACE au lieu de 400 images). **Chapitre 3, lot TXTA :** bon ; texte de PRINT réécrit (« pas très clair »).
+- **Vérifiés dans WinAPE le 8 déc. 2026 :** chapitre 1 (DERA, DERB, DERC), chapitre 2 (VARA, VARB), chapitre 3 (TXTA, TXTB, TXTC ; sans PRINT #8), chapitre 4 (DESA, DESB, DESC). Pages retouchées : SCROLL, PRINT, POS et TAB (règle des colonnes), RUN, DECLARE, BYTE. Le fabricant de lots : CLEAR INPUT après l'ESPACE du titre (règle demandée par l'utilisateur, notée dans REPRISE.md) ; OPTION EXPLICIT placé en tête de la ligne 1 ; sorties ajoutées pour les exemples sans fin (ON, SELECT, ON BREAK : ESPACE ; RUN et les exemples qui continuent sans recommencer : ENTRÉE) ; STOP en dernier de son lot.
+- **Reste à vérifier :** chapitres 5 (Son), 6 (Clavier), 7 (Disquette et cassette), 8 (Textes), 9 (Nombres) et suivants.
+- **Correction :** en cas d'erreur (fichier absent de RUN "nom", message d'erreur), les touches déjà tapées sont lues avant d'attendre une touche (`rt_file_flush`, `rt_err_flush`) ; avant, l'ESPACE encore en mémoire effaçait aussitôt « TXTA2.BIN not found » et le CPC redémarrait. Essayé par l'utilisateur : le message reste.
+
 ---
 
 ## Notes de fin de session (modèle)

@@ -33,7 +33,7 @@ PRINT [#fenêtre,] [élément [; ou , élément ...]] [; ou ,]
 90 GOTO 20
 ```
 
-**Ce que vous verrez :** « A VAUT 5 », puis UN, DEUX et TROIS dans trois colonnes, « SUR LA MEME LIGNE », et « AVEC LE POINT D'INTERROGATION ».
+**Ce que vous verrez :** quatre lignes. 1 : A VAUT 5. 2 : UN, DEUX et TROIS, bien espacés. 3 : SUR LA MEME LIGNE, écrit par deux PRINT. 4 : AVEC LE POINT D'INTERROGATION, écrit avec ? au lieu de PRINT.
 
 ## Sur la cartouche GX4000
 

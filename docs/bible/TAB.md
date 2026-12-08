@@ -21,16 +21,18 @@ ZONE largeur
 ```basic
 10 REM TAB, SPC et ZONE
 20 MODE 1
-30 PRINT "A";TAB(10);"COLONNE 10"
-40 PRINT "B";SPC(5);"5 ESPACES"
-50 ZONE 8:PRINT 1,2,3,4
-60 ZONE 13
-70 LOCATE 1,25:PRINT "APPUYEZ SUR ESPACE";
-80 WHILE INKEY(47):WEND:WHILE INKEY(47)=0:WEND
-90 GOTO 20
+30 PRINT "         1         2         3         4";
+40 PRINT "1234567890123456789012345678901234567890";
+50 PRINT "A";TAB(10);"COLONNE 10"
+60 PRINT "B";SPC(5);"5 ESPACES"
+70 ZONE 8:PRINT 1,2,3,4
+80 ZONE 13
+90 LOCATE 1,25:PRINT "APPUYEZ SUR ESPACE";
+100 WHILE INKEY(47):WEND:WHILE INKEY(47)=0:WEND
+110 GOTO 20
 ```
 
-**Ce que vous verrez :** « COLONNE 10 » commence à la colonne 10 ; « 5 ESPACES » est séparé du B par cinq espaces ; 1, 2, 3, 4 sont espacés de 8 colonnes.
+**Ce que vous verrez :** en haut, une règle qui numérote les colonnes. « COLONNE 10 » commence sous le 10 de la règle ; « 5 ESPACES » commence sous le 7 (le B, puis cinq espaces) ; les chiffres 1, 2, 3 et 4 sont sous les colonnes 2, 10, 18 et 26.
 
 ## Sur la cartouche GX4000
 
