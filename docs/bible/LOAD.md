@@ -39,4 +39,4 @@ Oui : les fichiers `.BIN` du dossier sont rangés dans la cartouche, et LOAD les
 
 ## Voir aussi
 
-SAVE, MEMORY, RUN.
+SAVE, MEMORY, RUN, PACK (UNPACK).

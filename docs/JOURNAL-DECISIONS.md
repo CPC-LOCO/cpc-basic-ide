@@ -2154,6 +2154,10 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **2. En-tête des fichiers d'UNPACK mis sur la disquette par F5** : comme celui qu'écrit AMSDOS pour un fichier écrit octet par octet (octets &13 et &18 à 0, seule la longueur réelle en &40). Avec ces longueurs remplies, AMSDOS rendait de mauvais octets.
 - Fait : `ScreenPack.cs` (HeaderSize 19, TokenOf), `PackRuntime.cs` (OUTN, GETN, &1A), `DiskImage.cs` (byCharacter), `Compiler.cs`. Test : `PackTests.cs` (une image pleine de &1A, des suites de 26).
 
+## D270 : la page PACK, UNPACK de la bible (8 déc. 2026) (suite de D267 à D269 ; Validé le 8 déc. 2026 : 2780 tests réussis ; Maj+F1 sur UNPACK ouvre la page, capture de l'utilisateur ; tableau des erreurs raccourci pour tenir dans la fenêtre de la bible)
+
+- `docs\bible\PACK.md` : les six écritures, les valeurs, ce qu'il faut savoir (nombre de valeurs, taille, x, y, couleurs pas dans le fichier, fichiers du dossier mis par F5, « ! »), un exemple (une boîte compactée puis posée à sa place et en 170,100), la cartouche, les erreurs possibles. Ajoutée au sommaire (chapitre 7, après LOAD) ; LOAD renvoie à PACK. L'exemple est compilé par BibleTests ; Maj+F1 sur PACK ou UNPACK ouvre la page (titre « PACK, UNPACK »).
+
 ---
 
 ## Notes de fin de session (modèle)

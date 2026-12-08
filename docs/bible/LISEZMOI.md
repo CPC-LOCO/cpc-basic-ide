@@ -116,6 +116,7 @@ Les exemples (blocs ```basic) sont vérifiés par les tests (`tests\CpcBasic.Tes
 - [OPENIN, INPUT #9, LINE INPUT #9, EOF, CLOSEIN](OPENIN.md)
 - [SAVE](SAVE.md)
 - [LOAD](LOAD.md)
+- [PACK, UNPACK ★](PACK.md)
 - [CAT](CAT.md)
 - [SPEED WRITE](SPEEDWRITE.md)
 - [Les commandes AMSDOS : |DISC, |TAPE, |A, |B, |DIR, |ERA, |REN, |USER, |DRIVE](AMSDOS.md)
