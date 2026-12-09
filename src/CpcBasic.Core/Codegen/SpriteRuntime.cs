@@ -33,7 +33,7 @@ public static class SpriteRuntime
                 ; ---------- sprites (D198) : DEFSPR, SPRITE n, x, y ; SPRITE n ----------
                 ; Chaque sprite (1 à 16) a 16 octets en TABLE + (n - 1) x 16 : +0 et +1 sa description (0 : pas défini),
                 ; +2 montré (1) ou non (0), +3 et +4 adresse dans l'écran, +5 octets par ligne, +6 lignes, +8 à +11 x et y,
-                ; +12 et +13 où est gardé le décor.
+                ; +12 et +13 où est gardé le décor, +14 l'octet de départ dans la ligne (D273).
                 ; Description (préparée par le compilateur) : largeur, hauteur (en points), adresse du décor gardé, adresse des
                 ; images décalées (D199), MODE de ces images (&FF : aucun), images déjà prêtes (bit 0 : décalée d'un point...),
                 ; puis pour les MODE 0, 1 et 2 : octets par ligne, puis pour chaque octet de chaque ligne, l'image et ce qui
@@ -327,8 +327,25 @@ public static class SpriteRuntime
                 LD A,H
                 OR L
                 RET Z                   ; pas défini
-                CALL RESTORE            ; d'abord le décor remis à l'ancienne place
-                LD L,(IX+0)
+                LD A,(IX+2)             ; D273 : déjà montré ? l'ancienne place est gardée, remise seulement à la fin
+                LD (OLDON),A            ; (pas d'effacement visible : plus de scintillement)
+                OR A
+                JR Z,SHN
+                LD A,(IX+14)
+                LD (OXB),A
+                LD A,(IX+10)
+                LD (OY),A
+                LD A,(IX+5)
+                LD (OWB),A
+                LD A,(IX+6)
+                LD (OH),A
+                LD L,(IX+3)
+                LD H,(IX+4)
+                LD (OADDR),HL
+                LD L,(IX+12)
+                LD H,(IX+13)
+                LD (OBG),HL
+        SHN:    LD L,(IX+0)
                 LD H,(IX+1)
                 LD (SPDESC),HL
                 INC HL
@@ -376,7 +393,7 @@ public static class SpriteRuntime
                 CALL SHPREP             ; x pas au début d'un octet : l'image décalée (D199)
                 LD HL,(SX)              ; octet de départ : x / points par octet (dans l'écran, sinon pas montré)
                 BIT 7,H
-                RET NZ
+                JP NZ,SHFAIL
                 LD A,(SPMODE)
                 INC A
                 LD B,A
@@ -385,22 +402,22 @@ public static class SpriteRuntime
                 DJNZ SH3
                 LD A,H
                 OR A
-                RET NZ
+                JP NZ,SHFAIL
                 LD A,(SPWB)
                 ADD A,L
                 CP 81
-                RET NC
+                JP NC,SHFAIL
                 LD A,L
                 LD (SPXB),A
                 LD HL,(SY)
                 LD A,H
                 OR A
-                RET NZ
+                JP NZ,SHFAIL
                 LD A,(SPH)
                 ADD A,L
-                RET C
+                JP C,SHFAIL
                 CP 201
-                RET NC
+                JP NC,SHFAIL
                 LD A,L                  ; adresse : &C000 + (y and 7) x &800 + (y / 8) x 80 + octet
                 AND 7
                 ADD A,A
@@ -424,6 +441,7 @@ public static class SpriteRuntime
                 LD E,A
                 LD D,0
                 ADD HL,DE
+                LD (NADDR),HL           ; D273
                 LD (IX+3),L             ; la case du sprite : où il est, sa taille, son décor
                 LD (IX+4),H
                 LD A,(SPWB)
@@ -440,6 +458,11 @@ public static class SpriteRuntime
                 LD (IX+10),E
                 LD (IX+11),D
                 LD (IX+2),1
+                LD A,(SPXB)             ; D273 : l'octet de départ, pour le prochain déplacement
+                LD (IX+14),A
+                LD A,(OLDON)
+                OR A
+                JP NZ,MOVE
                 LD DE,(SPBG)            ; décor gardé, puis l'image posée par-dessus
                 LD IX,(SPDATA)
                 LD A,(SPH)
@@ -461,6 +484,168 @@ public static class SpriteRuntime
                 CALL NEXTL
                 DEC C
                 JR NZ,SH4
+                RET
+                ; ---- D273 : sprite déplacé sans effacement visible. A : le décor de la nouvelle place, dans BUF (là où
+                ; l'ancienne place couvrait l'écran, le décor gardé, pas l'image) ; B : l'image posée ; C : l'ancienne place
+                ; remise là où la nouvelle ne la couvre pas ; D : BUF devient le décor gardé du sprite ----
+        MOVE:   LD HL,(NADDR)
+                LD DE,BUF
+                LD A,(SY)
+                LD (CY),A
+                LD A,(SPH)
+                LD C,A
+        MA1:    PUSH HL
+                LD A,(SPXB)
+                LD (CX),A
+                LD A,(SPWB)
+                LD B,A
+        MA2:    PUSH HL
+                CALL INOLD
+                JR C,MA3
+                LD A,(HL)
+                POP HL
+                JR MA4
+        MA3:    POP HL
+                LD A,(HL)
+        MA4:    LD (DE),A
+                INC HL
+                INC DE
+                LD A,(CX)
+                INC A
+                LD (CX),A
+                DJNZ MA2
+                POP HL
+                CALL NEXTL
+                LD A,(CY)
+                INC A
+                LD (CY),A
+                DEC C
+                JR NZ,MA1
+                LD HL,(NADDR)
+                LD DE,BUF
+                LD IX,(SPDATA)
+                LD A,(SPH)
+                LD C,A
+        MB1:    PUSH HL
+                LD A,(SPWB)
+                LD B,A
+        MB2:    LD A,(DE)
+                AND (IX+1)
+                OR (IX+0)
+                LD (HL),A
+                INC HL
+                INC DE
+                INC IX
+                INC IX
+                DJNZ MB2
+                POP HL
+                CALL NEXTL
+                DEC C
+                JR NZ,MB1
+                LD HL,(OADDR)
+                LD DE,(OBG)
+                LD A,(OY)
+                LD (CY),A
+                LD A,(OH)
+                LD C,A
+        MC1:    PUSH HL
+                LD A,(OXB)
+                LD (CX),A
+                LD A,(OWB)
+                LD B,A
+        MC2:    CALL INNEW
+                JR NC,MC3
+                LD A,(DE)
+                LD (HL),A
+        MC3:    INC HL
+                INC DE
+                LD A,(CX)
+                INC A
+                LD (CX),A
+                DJNZ MC2
+                POP HL
+                CALL NEXTL
+                LD A,(CY)
+                INC A
+                LD (CY),A
+                DEC C
+                JR NZ,MC1
+                LD A,(SPWB)
+                LD E,A
+                LD D,0
+                LD HL,0
+                LD A,(SPH)
+                LD B,A
+        MD1:    ADD HL,DE
+                DJNZ MD1
+                LD B,H
+                LD C,L
+                LD HL,BUF
+                LD DE,(SPBG)
+                LDIR
+                RET
+                ; pas montré à la nouvelle place : l'ancienne est remise (le sprite est caché)
+        SHFAIL: LD A,(OLDON)
+                OR A
+                RET Z
+                JP RESTORE
+                ; l'octet (CX, CY) dans l'ancienne place ? NC : oui, HL = son décor gardé ; retenue : non (BC, DE gardés)
+        INOLD:  PUSH BC
+                PUSH DE
+                LD A,(CY)
+                LD HL,OY
+                SUB (HL)
+                JR C,INO
+                LD HL,OH
+                CP (HL)
+                JR NC,INO
+                LD B,A
+                LD A,(CX)
+                LD HL,OXB
+                SUB (HL)
+                JR C,INO
+                LD HL,OWB
+                CP (HL)
+                JR NC,INO
+                LD E,A
+                LD D,0
+                LD HL,(OBG)
+                ADD HL,DE
+                LD A,(OWB)
+                LD E,A
+                INC B
+                JR INL2
+        INL1:   ADD HL,DE
+        INL2:   DJNZ INL1
+                POP DE
+                POP BC
+                OR A
+                RET
+        INO:    POP DE
+                POP BC
+                SCF
+                RET
+                ; l'octet (CX, CY) dans la nouvelle place ? NC : oui ; retenue : non (BC, DE, HL gardés)
+        INNEW:  PUSH HL
+                LD A,(CY)
+                LD HL,SY
+                SUB (HL)
+                JR C,INN
+                LD HL,SPH
+                CP (HL)
+                JR NC,INN
+                LD A,(CX)
+                LD HL,SPXB
+                SUB (HL)
+                JR C,INN
+                LD HL,SPWB
+                CP (HL)
+                JR NC,INN
+                POP HL
+                OR A
+                RET
+        INN:    POP HL
+                SCF
                 RET
                 ; ---- COLLIDE(a, b) (D200) : L = a, E = b -> HL = -1 si les deux sprites sont montrés et que leurs
                 ; rectangles (largeur x hauteur du dessin) ont au moins un point commun, sinon 0 ----
@@ -750,6 +935,17 @@ public static class SpriteRuntime
         BY1:    DEFS 2
         BX2:    DEFS 2
         BY2:    DEFS 2
+        OLDON:  DEFS 1
+        OXB:    DEFS 1
+        OY:     DEFS 1
+        OWB:    DEFS 1
+        OH:     DEFS 1
+        OADDR:  DEFS 2
+        OBG:    DEFS 2
+        NADDR:  DEFS 2
+        CX:     DEFS 1
+        CY:     DEFS 1
+        BUF:    DEFS 160
         TABLE:  DEFS 256
         """;
 

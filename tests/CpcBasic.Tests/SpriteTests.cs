@@ -164,6 +164,34 @@ public class SpriteTests
         Assert.Equal(before, machine.Screen());
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Deplacer_sans_effacer_donne_le_meme_ecran(byte mode)   // D273 : pas d'effacement visible, même résultat
+    {
+        string[] rows = ["..33..", ".3113.", "311113", "311113", ".3113.", "..33.."];
+        var moved = new Machine(mode, rows);
+        var reference = new Machine(mode, rows);
+        byte[] before = moved.Screen();
+        var random = new Random(3);
+        int x = 40, y = 50;
+        for (int step = 0; step < 60; step++)
+        {
+            x = Math.Clamp(x + random.Next(-5, 6), 0, 100);
+            y = Math.Clamp(y + random.Next(-4, 5), 0, 190);
+            moved.Show(x, y);
+            reference.Hide();                                 // l'ancienne façon : effacer, puis montrer
+            reference.Show(x, y);
+            Assert.Equal(reference.Screen(), moved.Screen());
+        }
+        moved.Show(x, 197);                                   // sort en bas : caché, le décor rendu
+        Assert.Equal(before, moved.Screen());
+        moved.Show(x, y);
+        moved.Hide();
+        Assert.Equal(before, moved.Screen());
+    }
+
     [Fact]
     public void Un_sprite_qui_sort_de_l_ecran_n_est_pas_montre()
     {

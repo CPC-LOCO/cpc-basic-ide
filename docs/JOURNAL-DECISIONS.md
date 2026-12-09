@@ -2174,6 +2174,13 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Reste à vérifier :** chapitres 5 (Son), 6 (Clavier), 7 (Disquette et cassette), 8 (Textes), 9 (Nombres) et suivants.
 - **Correction :** en cas d'erreur (fichier absent de RUN "nom", message d'erreur), les touches déjà tapées sont lues avant d'attendre une touche (`rt_file_flush`, `rt_err_flush`) ; avant, l'ESPACE encore en mémoire effaçait aussitôt « TXTA2.BIN not found » et le CPC redémarrait. Essayé par l'utilisateur : le message reste.
 
+## D273 : sprites déplacés sans scintillement (9 déc. 2026) (Validé le 9 déc. 2026 : 2783 tests réussis ; essayé dans WinAPE avec un jeu de signes qui tombent : « ça flash moins »)
+
+- **Problème :** SPRITE n, x, y d'un sprite déjà montré remettait d'abord le décor à l'ancienne place (le sprite disparaissait), puis le dessinait à la nouvelle : quand le balayage de l'écran passait entre les deux, le sprite clignotait, de plus en plus avec beaucoup de sprites rapides. Idée de l'utilisateur : un sprite qui s'efface lui-même ; gardée dans le principe, mais faite dans SPRITE pour garder le décor.
+- **Fait :** `SpriteRuntime.cs` : MOVE (A : le décor de la nouvelle place préparé dans BUF, en reprenant le décor gardé là où l'ancienne place couvrait l'écran ; B : l'image posée ; C : l'ancienne place remise là où la nouvelle ne la couvre pas ; D : BUF devient le décor gardé). Case du sprite : +14 = octet de départ dans la ligne. Sortie de l'écran : l'ancienne place est remise (SHFAIL). Aucun changement pour les programmes.
+- **Test :** `SpriteTests.Deplacer_sans_effacer_donne_le_meme_ecran` (MODE 0, 1, 2 : 60 déplacements au hasard, écran identique à « cacher puis montrer »).
+- **Conseil pour les jeux :** déplacer les sprites juste après FRAME, et seulement quand leur place change.
+
 ---
 
 ## Notes de fin de session (modèle)
