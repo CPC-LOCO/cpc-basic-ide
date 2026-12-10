@@ -33,12 +33,26 @@ public enum TargetMachine
 /// le firmware a été remis à zéro, le programme rebranche donc lui-même la disquette (AMSDOS) au départ.
 /// Cartridge : compilé pour la cartouche GX4000 (D207) ; RUN "nom" passe par notre système (Gx4000System.RunFileEntry)
 /// au lieu du petit chargeur recopié en &amp;3800 (la cartouche est branchée de &amp;0000 à &amp;3FFF). Mis par le compilateur.
+/// ProgramStart : réglage « Début du programme » (D275) : adresse où le programme compilé se charge (&amp;4000 par défaut).
+/// Plus bas, le programme garde plus de place pour ses textes et ses tableaux ; les zones des fichiers (4 Ko) et le petit
+/// chargeur de RUN "nom" se placent juste en dessous, et la zone du programmeur (D167) s'arrête là. De &amp;1400 à
+/// &amp;4000 (ProgramStartMin, ProgramStartMax). Pas sur la cartouche (toujours &amp;4000).
 /// </summary>
 public sealed record CompilerOptions(TargetMachine Target = TargetMachine.AllCpc, bool RealByDefault = false,
                                      bool BreakKey = false, CpcLanguage Language = CpcLanguage.French, bool Debug = false,
                                      bool PreferSize = false, LibraryCatalog? Libraries = null,
-                                     bool WithLoader = true, bool Cartridge = false)
+                                     bool WithLoader = true, bool Cartridge = false, int ProgramStart = 0x4000)
 {
+    /// <summary>D275 : début du programme le plus bas permis (zones des fichiers en &amp;0400).</summary>
+    public const int ProgramStartMin = 0x1400;
+
+    /// <summary>D275 : début du programme par défaut, et le plus haut permis.</summary>
+    public const int ProgramStartMax = 0x4000;
+
+    /// <summary>D275 : un début de programme permis (de &amp;1400 à &amp;4000, sur une limite de 256 octets).</summary>
+    public static bool IsValidProgramStart(int start) =>
+        start >= ProgramStartMin && start <= ProgramStartMax && (start & 0xFF) == 0;
+
     /// <summary>Les réglages par défaut : tous les CPC, variables sans signe entières.</summary>
     public static CompilerOptions Default { get; } = new();
 

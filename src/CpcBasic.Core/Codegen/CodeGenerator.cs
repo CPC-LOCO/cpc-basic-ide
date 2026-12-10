@@ -74,6 +74,7 @@ public static class CodeGenerator
         // Priorité « place » (F3, D141) : avec ELLIPSE dans le programme, CIRCLE x, y, r = ELLIPSE x, y, r, r (mêmes points)
         bool circleViaEllipse = options.PreferSize && program.Statements.Any(s => s is EllipseStatement);
         var emitter = new Z80Emitter(origin);
+        RuntimeLibrary.PlaceFileZones(emitter, origin);   // D275 : zones des fichiers juste sous le programme
         var required = new HashSet<string>();
         LibraryCatalog libraryCatalog = options.Libraries ?? LibraryCatalog.Empty;   // bibliothèques (D148)
         var libraryUsed = new HashSet<string>(StringComparer.Ordinal);
@@ -1999,6 +2000,16 @@ public static class CodeGenerator
 
         // Saute vers target si la condition vaut whenTrue, sinon continue en séquence.
         // AND et OR sont évalués de gauche à droite, en s'arrêtant dès que le résultat est connu.
+        // D277 : le test d'une boucle (WHILE, UNTIL, DO WHILE, LOOP UNTIL) est refait à chaque tour, sans repasser par le
+        // début de l'instruction : ses fiches de textes temporaires (INKEY$, A$+B$...) sont rendues juste avant le test.
+        // Avant : WHILE INKEY$<>" ":WEND sur une ligne -> « String expression too complex » au 17e tour (jeu FELGON).
+        void ResetLoopTemps(Condition? condition)
+        {
+            if (usesStrings && AstWalker.Of(condition).SelectMany(AstWalker.Flatten)
+                    .Any(e => e is ConcatExpression || (e is CallExpression c && c.Function.EndsWith('$'))))
+                emitter.CallLabel(RuntimeLibrary.StrResetLabel);
+        }
+
         void Jump(Condition condition, bool whenTrue, string target)
         {
             switch (condition)
@@ -4028,6 +4039,7 @@ public static class CodeGenerator
                     var loop = new LoopInfo(LoopKind.While, "", 0, 0,
                                             $"loop_{id}_body", $"loop_{id}_next", $"loop_{id}_exit");
                     emitter.Label(loop.NextLabel);                                // le test est en haut
+                    ResetLoopTemps(whileStatement.Condition);                     // D277
                     Jump(whileStatement.Condition, false, loop.ExitLabel);       // faux : on sort
                     loops.Push(loop);
                     break;
@@ -4055,6 +4067,7 @@ public static class CodeGenerator
                 {
                     LoopInfo loop = loops.Pop();
                     emitter.Label(loop.NextLabel);                                // CONTINUE arrive ici
+                    ResetLoopTemps(untilStatement.Condition);                     // D277
                     Jump(untilStatement.Condition, false, loop.BodyLabel);       // faux : on recommence
                     emitter.Label(loop.ExitLabel);
                     break;
@@ -4071,6 +4084,7 @@ public static class CodeGenerator
                     {
                         emitter.AliasLabel(loop.NextLabel, loop.BodyLabel);      // CONTINUE revient au test du haut
                         // DO WHILE : on sort si faux ; DO UNTIL : on sort si vrai
+                        ResetLoopTemps(doStatement.Condition);                    // D277
                         Jump(doStatement.Condition, doStatement.UntilForm, loop.ExitLabel);
                     }
                     loops.Push(loop);
@@ -4090,6 +4104,7 @@ public static class CodeGenerator
                     {
                         emitter.Label(loop.NextLabel);                            // CONTINUE arrive ici
                         // LOOP WHILE : on recommence si vrai ; LOOP UNTIL : on recommence si faux
+                        ResetLoopTemps(loopStatement.Condition);                  // D277
                         Jump(loopStatement.Condition, !loopStatement.UntilForm, loop.BodyLabel);
                     }
                     emitter.Label(loop.ExitLabel);

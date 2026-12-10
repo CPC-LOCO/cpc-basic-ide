@@ -212,6 +212,28 @@ public static class RuntimeLibrary
     public const string EventsStopLabel = "rt_ev_stop";         // RUN "nom" : le compteur et les sons sont arrêtés (D086)
     public const int RunStub = 0x3800;                          // RUN "nom" : petit chargeur, hors du programme (D086)
     public const int RunName = 0x3880;
+    // D275 : réglage « Début du programme » : ces quatre adresses suivent le début du programme (zones des fichiers juste
+    // en dessous). Le générateur les place (CodeGenerator.Generate) ; sinon, les adresses fixes ci-dessus.
+    public const string FileInBufferLabel = "rt_buf_in";
+    public const string FileOutBufferLabel = "rt_buf_out";
+    public const string RunStubLabel = "rt_run_stub";
+    public const string RunNameLabel = "rt_run_name";
+
+    /// <summary>Adresses des zones des fichiers et du chargeur de RUN "nom" pour un programme qui commence en start.</summary>
+    public static void PlaceFileZones(Z80Emitter e, int start)
+    {
+        e.Equate(FileInBufferLabel, start - 0x1000);
+        e.Equate(FileOutBufferLabel, start - 0x800);
+        e.Equate(RunStubLabel, start - 0x800);
+        e.Equate(RunNameLabel, start - 0x800 + 0x80);
+    }
+
+    static string Zone(Z80Emitter e, string label)
+    {
+        if (!e.HasLabel(label))
+            PlaceFileZones(e, 0x4000);
+        return label;
+    }
     public const string EventsBreakName = "EventsBreak";        // Events avec la touche ESC (D083)
     public const string EventsSoundBreakName = "EventsSoundBreak";
     public const string BreakModeLabel = "rt_brk_mode";         // 0 : ESC ignorée, 1 : pause puis Break, 2 : pause puis appel
@@ -364,6 +386,8 @@ public static class RuntimeLibrary
     public const string ArrayEraseLabel = "rt_arr_erase";       // HL = descripteur, B = dimensions, C = taille d'une case
     public const string ArrayTableLabel = "rt_arr_table";       // placée par le générateur : tous les tableaux
     const string ArrayAllocLabel = "rt_arr_alloc";
+    /// <summary>D276 : ménage des textes appelé par un DIM qui manque de place (rt_str_gc, ou un RET seul sans textes).</summary>
+    public const string ArrayGcLabel = "rt_arr_gc";
     const string ArrayAutoDimLabel = "rt_arr_autodim";
     const string ErrSubscript = "rt_arr_err_sub";
     public const string ErrMemory = "rt_heap_err_mem";
@@ -1282,7 +1306,7 @@ public static class RuntimeLibrary
             e.OrA();
             e.JpNzLabel("rt_file_already");
             e.CallLabel("rt_file_name");
-            e.LdDeImm(FileOutBuffer);
+            e.LdDeLabel(Zone(e, FileOutBufferLabel));
             e.CallAddress(0xBC8C);                   // CAS OUT OPEN
             e.JpNcLabel("rt_file_fail");
             e.LdAImm(1);
@@ -1402,7 +1426,7 @@ public static class RuntimeLibrary
             e.OrA();
             e.JpNzLabel("rt_file_already");
             e.CallLabel("rt_file_name");
-            e.LdDeImm(FileInBuffer);
+            e.LdDeLabel(Zone(e, FileInBufferLabel));
             e.CallAddress(0xBC77);                   // CAS IN OPEN
             e.JpNcLabel("rt_file_fail");
             e.AndImm(0x0E);                          // seulement un fichier texte (D085)
@@ -1625,7 +1649,7 @@ public static class RuntimeLibrary
             e.OrA();
             e.JpNzLabel("rt_file_already");
             e.CallLabel("rt_file_name");
-            e.LdDeImm(FileOutBuffer);
+            e.LdDeLabel(Zone(e, FileOutBufferLabel));
             e.CallAddress(0xBC8C);                   // CAS OUT OPEN
             e.JpNcLabel("rt_file_fail");
             e.LdHlMem("rt_fb_e");
@@ -1645,7 +1669,7 @@ public static class RuntimeLibrary
             e.OrA();
             e.JpNzLabel("rt_file_already");
             e.CallLabel("rt_file_name");
-            e.LdDeImm(FileInBuffer);
+            e.LdDeLabel(Zone(e, FileInBufferLabel));
             e.CallAddress(0xBC77);                   // CAS IN OPEN : A = type, DE = adresse d'origine
             e.JpNcLabel("rt_file_fail");
             e.AndImm(0x0E);
@@ -1658,11 +1682,28 @@ public static class RuntimeLibrary
             e.ExDeHl();
             e.LdMemHl("rt_fb_a");
             e.Label("rt_fb_where");
+            // Zone du programmeur (D167, D274) : un fichier qui tient en entier de &0400 à &2FFF se charge toujours,
+            // quel que soit MEMORY (le compilateur n'y met jamais rien). BC = longueur, donnée par CAS IN OPEN.
+            e.LdHlMem("rt_fb_a");
+            e.LdDeImm(0x0400);
+            e.OrA();
+            e.SbcHlDe();
+            e.JrCLabel("rt_fb_norm");                // sous &0400 : la règle du vrai BASIC
+            e.LdHlMem("rt_fb_a");
+            e.AddHlBc();                             // HL = fin + 1
+            e.JrCLabel("rt_fb_norm");
+            e.Bytes(0x11);                           // LD DE,zone des fichiers + 1 (&3001 ; D275 : plus bas si le
+            e.AbsoluteWord(Zone(e, FileInBufferLabel), 1);   // programme commence plus bas)
+            e.OrA();
+            e.SbcHlDe();
+            e.JrCLabel("rt_fb_go");                  // fin + 1 <= début des zones des fichiers : le fichier tient dans la zone
+            e.Label("rt_fb_norm");
             e.LdHlMem("rt_fb_a");
             e.LdDeMem("rt_fb_lim");
             e.OrA();
             e.SbcHlDe();
             e.JrCLabel("rt_fb_full");
+            e.Label("rt_fb_go");
             e.LdHlMem("rt_fb_a");
             e.CallAddress(0xBC83);                   // CAS IN DIRECT
             e.JpNcLabel("rt_file_fail");
@@ -1677,7 +1718,7 @@ public static class RuntimeLibrary
             e.LdAMem("rt_fl_isopen");
             e.OrA();
             e.JpNzLabel("rt_file_already");
-            e.LdDeImm(FileInBuffer);
+            e.LdDeLabel(Zone(e, FileInBufferLabel));
             e.CallAddress(0xBC9B);                   // CAS CATALOG
             e.Ret();
 
@@ -1729,10 +1770,10 @@ public static class RuntimeLibrary
             e.PushBc();
             e.LdCB();
             e.LdBImm(0);
-            e.LdDeImm(RunName);
+            e.LdDeLabel(Zone(e, RunNameLabel));
             e.Ldir();
             e.PopBc();
-            e.LdHlImm(RunName);                      // un point dans le nom ?
+            e.LdHlLabel(Zone(e, RunNameLabel));                      // un point dans le nom ?
             e.LdCB();
             e.Label("rt_fb_r_dot");
             e.LdAHl();
@@ -1752,8 +1793,8 @@ public static class RuntimeLibrary
             e.AddAImm(4);
             e.LdBA();
             e.Label("rt_fb_r_open");
-            e.LdHlImm(RunName);
-            e.LdDeImm(FileInBuffer);
+            e.LdHlLabel(Zone(e, RunNameLabel));
+            e.LdDeLabel(Zone(e, FileInBufferLabel));
             e.CallAddress(0xBC77);                   // CAS IN OPEN
             e.JpNcLabel("rt_file_fail");
             e.AndImm(0x0E);
@@ -1763,10 +1804,10 @@ public static class RuntimeLibrary
             e.LdDeImm(0x100);                        // plus de caractères redessinés dans le programme qui part
             e.CallAddress(0xBBAB);                   // TXT SET M TABLE
             e.LdHlLabel("rt_fb_stub");
-            e.LdDeImm(RunStub);
+            e.LdDeLabel(Zone(e, RunStubLabel));
             e.LdBcImm(20);
             e.Ldir();
-            e.JpAddress(RunStub);
+            e.JpLabel(Zone(e, RunStubLabel));
             e.Label("rt_fb_stub");                   // recopié en &3800 (20 octets)
             e.Data([0x21]);                          // LD HL,adresse
             e.Label("rt_fb_stub_at");
@@ -1842,7 +1883,7 @@ public static class RuntimeLibrary
             e.LdBA();
             e.Label("rt_fbc_open");
             e.LdHlLabel("rt_fbc_name");
-            e.LdDeImm(FileInBuffer);
+            e.LdDeLabel(Zone(e, FileInBufferLabel));
             e.CallAddress(0xBC77);                   // CAS IN OPEN (notre système le cherche dans la cartouche)
             e.JpNcLabel("rt_file_fail");
             e.AndImm(0x0E);
@@ -2881,6 +2922,7 @@ public static class RuntimeLibrary
             e.Ret();
 
             e.Label(StrGcLabel);
+            e.AliasLabel(ArrayGcLabel, StrGcLabel);  // D276 : aussi pour un DIM qui manque de place
             e.LdHlMem(ArrayHeapLimitLabel);
             e.LdMemHl("rt_gc_dest");                 // les blocs gardés sont remontés à partir d'ici
             e.LdMemHl("rt_gc_cur");                  // bloc examiné (on descend)
@@ -5374,7 +5416,7 @@ public static class RuntimeLibrary
             e.SbcHlDe();
             e.AddHlDe();                             // retenue : fin < limite ; Z : fin = limite
             e.JrCLabel("rt_arr_alloc_ok");
-            e.JpNzLabel(ErrMemory);
+            e.JpNzLabel("rt_arr_alloc_gc");          // pas la place : ménage des textes, puis on réessaie (D276)
             e.Label("rt_arr_alloc_ok");
             e.LdMemHl(ArrayHeapLabel);
             e.PopHl();                               // HL = descripteur
@@ -5390,6 +5432,32 @@ public static class RuntimeLibrary
             e.IncDe();
             e.Ldir();
             e.Ret();
+
+            // D276 : un DIM qui manque de place lance d'abord le ménage des textes (avant : « Memory full » directement,
+            // alors que des textes oubliés occupaient le haut de la mémoire). BC = octets, pile : descripteur, début.
+            e.Fallback(ArrayGcLabel, "rt_arr_nogc");  // sans textes dans le programme : rien à ranger
+            e.Label("rt_arr_nogc");
+            e.Ret();
+            e.Label("rt_arr_alloc_gc");
+            e.PopDe();                               // DE = descripteur
+            e.PopHl();                               // (début des cases, à recalculer)
+            e.PushBc();
+            e.PushDe();
+            e.CallLabel(ArrayGcLabel);               // ménage des textes (RET seul si le programme n'a pas de textes)
+            e.PopDe();
+            e.PopBc();
+            e.LdHlMem(ArrayHeapLabel);
+            e.PushHl();
+            e.AddHlBc();
+            e.JpCLabel(ErrMemory);
+            e.PushDe();
+            e.LdDeMem(StringPointerLabel);
+            e.OrA();
+            e.SbcHlDe();
+            e.AddHlDe();
+            e.JpCLabel("rt_arr_alloc_ok");
+            e.JpZLabel("rt_arr_alloc_ok");
+            e.JpLabel(ErrMemory);
 
             // Tableau utilisé sans DIM : HL = descripteur, B = dimensions ; cases 0 à 10. Garde BC, DE, HL.
             e.Label(ArrayAutoDimLabel);

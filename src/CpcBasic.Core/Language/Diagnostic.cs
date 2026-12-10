@@ -276,7 +276,7 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
             },
         DiagnosticCode.ProgramTooLarge when Context == "CPC" => TooLargeForCpc(),
         DiagnosticCode.ProgramTooLarge =>
-            $"MEMORY : le programme compilé occupe de &4000 à &{Argument.Split('|')[0]}, ce qui dépasse la limite &{Argument.Split('|')[1]} demandée. Mettez une limite plus haute, ou raccourcissez le programme.",
+            $"MEMORY : le programme compilé occupe de &{StartPart()} à &{Argument.Split('|')[0]}, ce qui dépasse la limite &{Argument.Split('|')[1]} demandée. Mettez une limite plus haute, ou raccourcissez le programme.",
         DiagnosticCode.UnknownCharacter =>
             $"le caractère « {Argument.Split('|')[0]} » n'existe pas sur le CPC {Argument.Split('|')[1]}, ni sur un autre CPC." +
             (Argument.Split('|')[2].Length == 0 ? " Remplacez-le par un autre caractère." : $" Écrivez par exemple « {Argument.Split('|')[2]} »."),
@@ -399,12 +399,16 @@ public sealed record Diagnostic(DiagnosticCode Code, int Line, string Argument =
     {
         string[] parts = Argument.Split('|');
         int last = Convert.ToInt32(parts[0], 16), limit = Convert.ToInt32(parts[1], 16);
-        int size = last - 0x4000 + 1, room = limit - 0x4000 + 1;
-        return $"le programme compilé est trop gros pour la mémoire du CPC. Il fait {size} octets (de &4000 à &{parts[0]}), " +
-               $"mais la place va de &4000 à &{parts[1]}, soit {room} octets : il y a {size - room} octets de trop. " +
+        int start = Convert.ToInt32(StartPart(), 16);
+        int size = last - start + 1, room = limit - start + 1;
+        return $"le programme compilé est trop gros pour la mémoire du CPC. Il fait {size} octets (de &{StartPart()} à &{parts[0]}), " +
+               $"mais la place va de &{StartPart()} à &{parts[1]}, soit {room} octets : il y a {size - room} octets de trop. " +
                "Sur le CPC, il répondrait « Memory full ». Raccourcissez le programme : des lignes, des textes ou des tableaux " +
                "en moins, ou une commande en moins (chaque sorte de commande ajoute sa routine).";
     }
+
+    /// <summary>D275 : début du programme, troisième partie de l'argument (4000 si absente).</summary>
+    string StartPart() => Argument.Split('|') is [_, _, string start, ..] ? start : "4000";
 
     /// <summary>Le mot qui referme un bloc (D237).</summary>
     static string CloserOf(string opener) => opener switch

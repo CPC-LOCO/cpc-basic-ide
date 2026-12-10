@@ -17,6 +17,7 @@ public sealed class Z80Emitter
     readonly List<byte> code = new();
     readonly Dictionary<string, int> labels = new();
     readonly List<Fixup> fixups = new();
+    readonly Dictionary<string, string> fallbacks = new();
 
     /// <summary>Adresse de la première instruction dans la mémoire du CPC.</summary>
     public int Origin { get; }
@@ -38,6 +39,22 @@ public sealed class Z80Emitter
         if (!labels.TryAdd(name, code.Count))
             throw new InvalidOperationException($"Étiquette en double : {name}");
     }
+
+    /// <summary>Étiquette à une adresse fixe de la mémoire du CPC, hors du code (D275 : zones des fichiers).</summary>
+    public void Equate(string name, int address)
+    {
+        if (!labels.TryAdd(name, address - Origin))
+            throw new InvalidOperationException($"Étiquette en double : {name}");
+    }
+
+    /// <summary>
+    /// D276 : si l'étiquette name n'est placée par aucun module, elle vaudra l'étiquette fallback (par exemple : le ménage
+    /// des textes, ou un RET seul quand le programme n'a pas de textes).
+    /// </summary>
+    public void Fallback(string name, string fallback) => fallbacks[name] = fallback;
+
+    /// <summary>Vrai si l'étiquette existe déjà.</summary>
+    public bool HasLabel(string name) => labels.ContainsKey(name);
 
     /// <summary>Donne un second nom à l'adresse d'une étiquette déjà placée.</summary>
     public void AliasLabel(string alias, string existing)
@@ -293,7 +310,8 @@ public sealed class Z80Emitter
 
         foreach (Fixup f in fixups)
         {
-            if (!labels.TryGetValue(f.Label, out int target))
+            if (!labels.TryGetValue(f.Label, out int target) &&
+                !(fallbacks.TryGetValue(f.Label, out string? other) && labels.TryGetValue(other, out target)))
                 throw new InvalidOperationException($"Étiquette inconnue : {f.Label}");
 
             target += f.Addend;                 // étiquette + décalage (assembleur des bibliothèques, D145)

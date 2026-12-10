@@ -54,6 +54,7 @@ public class FileBinaryTests
 
     [Theory]
     [InlineData("10 SAVE \"D\",B,&C000,16\n20 LOAD \"D\",&9000", "Memory full in 20\r\n")]
+    [InlineData("10 SAVE \"D\",B,&C000,16\n20 MEMORY &9FFF:LOAD \"D\",&2FF8", "Memory full in 20\r\n")]
     [InlineData("10 OPENOUT \"T\":PRINT #9,\"X\":CLOSEOUT:LOAD \"T\",&C000", "File type error in 10\r\n")]
     [InlineData("10 SAVE \"B\",B,&C000,4:OPENIN \"B\"", "File type error in 10\r\n")]
     [InlineData("10 LOAD \"ABSENT\",&C000\n20 PRINT \"X\"", "")]
@@ -88,5 +89,15 @@ public class FileBinaryTests
     public void Ecritures_acceptees(string source)
     {
         Assert.Empty(Errors(source));
+    }
+
+    // D274 : la zone du programmeur (&0400 à &2FFF, D167) reçoit un fichier même après MEMORY (jeu Felgon : images en &0400).
+    [Theory]
+    [InlineData("&0400")]
+    [InlineData("&1000")]
+    [InlineData("&2FF0")]
+    public void La_zone_du_programmeur_recoit_un_fichier(string address)
+    {
+        Assert.Equal(" 7 \r\n", Run($"10 POKE &C000,7:SAVE \"E\",B,&C000,16:MEMORY &9FFF:LOAD \"E\",{address}:PRINT PEEK({address})").Output);
     }
 }

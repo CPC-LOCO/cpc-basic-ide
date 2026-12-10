@@ -9,11 +9,31 @@ using CpcBasic.Core.Output;
 // Utilisation : CpcBasic.Cli programme.bas [sortie.dsk]
 //               CpcBasic.Cli --essai-gx4000 sortie.cpr   (cartouche d'essai GX4000, D181)
 //               CpcBasic.Cli --gx4000 programme.bas [sortie.cpr]   (programme sur cartouche GX4000, D182)
+//               --debut #2900 (ou &2900) : réglage « Début du programme » (D275), pour la disquette et la cassette
+int programStart = CompilerOptions.ProgramStartMax;
+int startAt = Array.IndexOf(args, "--debut");
+if (startAt >= 0)
+{
+    string value = startAt + 1 < args.Length ? args[startAt + 1].Trim() : "";
+    bool ok = value.StartsWith('&') || value.StartsWith('#')   // « # » : dans CMD, « & » sépare deux commandes
+        ? int.TryParse(value[1..], System.Globalization.NumberStyles.HexNumber, null, out programStart)
+        : int.TryParse(value, out programStart);
+    if (!ok || !CompilerOptions.IsValidProgramStart(programStart))
+    {
+        Console.Error.WriteLine("--debut attend une adresse de &1400 à &4000, multiple de &100 (exemple : --debut #2900).");
+        return 1;
+    }
+    args = args.Where((_, i) => i != startAt && i != startAt + 1).ToArray();
+}
+// --sans-chargeur : NOM.BIN seul sur la disquette, lancé directement par RUN"NOM" (D168)
+bool withLoader = Array.IndexOf(args, "--sans-chargeur") < 0;
+args = args.Where(a => a != "--sans-chargeur").ToArray();
 if (args.Length < 1)
 {
     Console.WriteLine("Utilisation : CpcBasic.Cli programme.bas [sortie.dsk]");
     Console.WriteLine("              CpcBasic.Cli --essai-gx4000 sortie.cpr");
     Console.WriteLine("              CpcBasic.Cli --gx4000 programme.bas [sortie.cpr]");
+    Console.WriteLine("              --debut #2900 : le programme commence en &2900 (de &1400 à &4000)");
     return 1;
 }
 
@@ -100,7 +120,8 @@ if (name.Length is 0 or > 8)
 
 string outputPath = args.Length >= 2 ? args[1] : Path.ChangeExtension(inputPath, ".dsk");
 
-CompileResult result = Compiler.CompileToDisk(File.ReadAllText(inputPath), name);
+CompileResult result = Compiler.CompileToDisk(File.ReadAllText(inputPath), name,
+                                              new CompilerOptions(WithLoader: withLoader, ProgramStart: programStart));
 
 foreach (var diagnostic in result.Diagnostics)
     Console.Error.WriteLine(diagnostic.Message);
@@ -115,6 +136,7 @@ result.Disk!.Save(outputPath);
 
 string modules = result.Modules.Count == 0 ? "aucun" : string.Join(", ", result.Modules);
 Console.WriteLine($"{outputPath} créé.");
-Console.WriteLine($"Programme Z80 : {result.BinarySize} octets. Modules liés : {modules}.");
+Console.WriteLine($"Programme Z80 : {result.BinarySize} octets, de &{programStart:X4} à &{programStart + result.BinarySize - 1:X4}. " +
+                  $"Modules liés : {modules}.");
 Console.WriteLine($"Dans l'émulateur : insérez le disque, puis tapez RUN\"{name}\"");
 return 0;

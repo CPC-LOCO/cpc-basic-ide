@@ -74,6 +74,10 @@ public static class Compiler
     /// <summary>Adresse de chargement et d'exécution du programme dans la mémoire du CPC.</summary>
     public const int LoadAddress = 0x4000;
 
+    /// <summary>D275 : adresse où se charge le programme : le réglage « Début du programme », sauf sur la cartouche.</summary>
+    public static int StartOf(CompilerOptions options) =>
+        options.Cartridge || !CompilerOptions.IsValidProgramStart(options.ProgramStart) ? LoadAddress : options.ProgramStart;
+
     /// <summary>D249 : dernier octet que peut occuper le programme sur le CPC (HIMEM avec la disquette).</summary>
     public const int CpcMemoryEnd = 0xA67B;
 
@@ -98,7 +102,7 @@ public static class Compiler
         waiting.Enqueue((mainName, source, options ?? CompilerOptions.Default, true));
         var seen = new HashSet<string>(StringComparer.Ordinal) { mainName };
         var diagnostics = new List<Diagnostic>();
-        var compiled = new List<(string Name, byte[] Code, bool WithLoader)>();
+        var compiled = new List<(string Name, byte[] Code, bool WithLoader, int Start)>();
         var programs = new List<(string Name, BasicProgram Program, bool Main)>();
         var missing = new List<string>();
         int mainSize = 0;
@@ -119,7 +123,7 @@ public static class Compiler
                 diagnostics.AddRange(main ? errors : errors.Select(d => d with { File = $"{name}.BAS" }));
                 continue;
             }
-            compiled.Add((name, code!, settings.WithLoader));
+            compiled.Add((name, code!, settings.WithLoader, StartOf(settings)));
             programs.Add((name, program!, main));
 
             foreach (string next in LaunchedPrograms(program!))
@@ -178,29 +182,29 @@ public static class Compiler
         var onDisk = new HashSet<string>(StringComparer.Ordinal);
         var onTape = new HashSet<string>(StringComparer.Ordinal);
         bool first = true;   // le programme de l'éditeur
-        foreach ((string name, byte[] code, bool withLoader) in compiled)
+        foreach ((string name, byte[] code, bool withLoader, int start) in compiled)
         {
             if (withLoader)   // sans chargeur (D168) : NOM.BIN seul, RUN"NOM" le trouve
             {
-                byte[] loader = BasicLoader.Build($"{name}.BIN", LoadAddress - 1, LoadAddress);
+                byte[] loader = BasicLoader.Build($"{name}.BIN", start - 1, start);
                 disk.AddFile(name, "BAS", AmsdosFileType.Basic, 0x0170, 0x0000, loader);
             }
-            disk.AddFile(name, "BIN", AmsdosFileType.Binary, LoadAddress, LoadAddress, code);
+            disk.AddFile(name, "BIN", AmsdosFileType.Binary, start, start, code);
             onDisk.Add(Gx4000System.NormalName($"{name}.BIN"));
             onDisk.Add(Gx4000System.NormalName($"{name}.BAS"));
 
             byte[] tapeCode = withLoader ? code : TapeCopy(code);   // D179 : pas de disquette rebranchée
             if (!first)       // D180 : lancé par RUN "nom", qui cherche NOM.BIN : seul, sans chargeur
-                tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, LoadAddress, LoadAddress, tapeCode);
+                tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, start, start, tapeCode);
             else if (withLoader)
             {
                 // D226 : LOAD"!NOM.BIN" : le programme se charge sans messages (la cassette continue de tourner)
-                byte[] loader = BasicLoader.Build($"!{name}.BIN", LoadAddress - 1, LoadAddress);
+                byte[] loader = BasicLoader.Build($"!{name}.BIN", start - 1, start);
                 tape.AddFile(name, AmsdosFileType.Basic, 0x0170, 0x0000, loader);   // D178 : RUN"" lit d'abord le chargeur
-                tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, LoadAddress, LoadAddress, code);
+                tape.AddFile($"{name}.BIN", AmsdosFileType.Binary, start, start, code);
             }
             else
-                tape.AddFile(name, AmsdosFileType.Binary, LoadAddress, LoadAddress, tapeCode);
+                tape.AddFile(name, AmsdosFileType.Binary, start, start, tapeCode);
             first = false;
 
             // D209 : ses fichiers de données sur la disquette ; D211 : et sur la cassette, juste après lui, dans l'ordre de
@@ -491,14 +495,15 @@ public static class Compiler
         if (analysis.HasErrors)
             return (analysis.Diagnostics, null, [], null);
 
-        GeneratedProgram generated = CodeGenerator.Generate(analysis.Program, LoadAddress, options);
+        int start = StartOf(options);   // D275 : réglage « Début du programme »
+        GeneratedProgram generated = CodeGenerator.Generate(analysis.Program, start, options);
 
         // MEMORY adresse : le programme (code, textes et variables) doit finir au plus tard à cette adresse
-        int lastAddress = LoadAddress + generated.Code.Length - 1;
+        int lastAddress = start + generated.Code.Length - 1;
         if (generated.MemoryLimit >= 0 && lastAddress > generated.MemoryLimit)
         {
             var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, generated.MemoryLine,
-                                          $"{lastAddress:X4}|{generated.MemoryLimit:X4}");
+                                          $"{lastAddress:X4}|{generated.MemoryLimit:X4}|{start:X4}");
             return (Diagnostic.WithBasicLines([tooLarge], source), generated.Code, generated.Modules, null);   // D234
         }
 
@@ -507,7 +512,7 @@ public static class Compiler
         // propre limite (Gx4000System.MaxProgram).
         if (generated.MemoryLimit < 0 && !options.Cartridge && lastAddress > CpcMemoryEnd)
         {
-            var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, 0, $"{lastAddress:X4}|{CpcMemoryEnd:X4}", "CPC");
+            var tooLarge = new Diagnostic(DiagnosticCode.ProgramTooLarge, 0, $"{lastAddress:X4}|{CpcMemoryEnd:X4}|{start:X4}", "CPC");
             return ([tooLarge], generated.Code, generated.Modules, null);
         }
         return ([], generated.Code, generated.Modules, analysis.Program);

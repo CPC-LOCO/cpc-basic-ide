@@ -2181,6 +2181,36 @@ Erreurs : double déclaration, déclaration après usage, suffixe dans la décla
 - **Test :** `SpriteTests.Deplacer_sans_effacer_donne_le_meme_ecran` (MODE 0, 1, 2 : 60 déplacements au hasard, écran identique à « cacher puis montrer »).
 - **Conseil pour les jeux :** déplacer les sprites juste après FRAME, et seulement quand leur place change.
 
+
+## D274 : LOAD dans la zone du programmeur, même après MEMORY (10 déc. 2026) (trouvé avec le jeu FELGON d'un ami de l'utilisateur ; Validé le 10 déc. 2026 : 2787 tests réussis ; moteur de FELGON compilé, première image et premier texte affichés dans WinAPE)
+
+- **Problème :** D167 promet la zone &0400 à &2FFF au programmeur (exemple : LOAD"DONNEES",&1000), mais LOAD gardait la règle du vrai BASIC (on ne charge qu'au-dessus de MEMORY) : après MEMORY &9FFF, LOAD"1.WIN",&0400 répondait « Memory full ».
+- **Fait :** `RuntimeLibrary.cs`, module FileBinary (`rt_fb_where`) : un fichier qui tient en entier de &0400 à &2FFF (longueur donnée par CAS IN OPEN) se charge toujours ; ailleurs, la règle du vrai BASIC ne change pas.
+- **Tests :** `FileBinaryTests.La_zone_du_programmeur_recoit_un_fichier` (&0400, &1000, &2FF0 après MEMORY &9FFF) ; un fichier qui dépasse &2FFF répond toujours « Memory full » (`Erreurs`).
+
+
+## D275 : réglage « Début du programme » (10 déc. 2026) (accord de l'utilisateur ; jeu FELGON : le moteur compilé manquait de place pour ses textes ; Validé le 10 déc. 2026 : 2801 tests réussis ; moteur de FELGON compilé en &2900, faces 1 à 4 jouées dans WinAPE)
+
+- **Réglage :** `CompilerOptions.ProgramStart` (&4000 par défaut ; de &1400 à &4000, multiple de &100 ; pas sur la cartouche). Le programme se charge à cette adresse ; les zones des fichiers (4 Ko : lecture à début - &1000, écriture et petit chargeur de RUN "nom" à début - &800) le suivent juste en dessous ; la zone du programmeur (D167) s'arrête sous elles (LOAD dans la zone, D274, limité d'autant).
+- **Fait :** `Z80Emitter.Equate` (étiquette à adresse fixe), `RuntimeLibrary.PlaceFileZones` (étiquettes rt_buf_in, rt_buf_out, rt_run_stub, rt_run_name, placées par `CodeGenerator.Generate` ; sinon les adresses fixes d'avant), `Compiler.StartOf` (disquette, cassette, chargeur BASIC : MEMORY début - 1), messages « trop gros » avec le vrai début. Outil en ligne de commande : `--debut #2900` (« # » car « & » sépare deux commandes dans CMD) et `--sans-chargeur` (D168).
+- **Tests :** `ProgramStartTests` (rien ne change sans le réglage : même disquette octet pour octet ; programme qui tourne en &2900 ; zones des fichiers déplacées ; zone du programmeur limitée ; débuts permis ; cartouche ; message).
+- **Limite connue :** dans une chaîne RUN "nom", le programme lancé ne doit pas commencer plus bas que le petit chargeur du programme qui le lance (début - &800).
+- **Reste :** le réglage dans l'éditeur (menu Options).
+
+
+## D276 : un DIM qui manque de place fait d'abord le ménage des textes (10 déc. 2026) (jeu FELGON : « Memory full in 1090 » au DIM d'un dialogue, haut de la mémoire plein de textes oubliés ; Validé le 10 déc. 2026 : 2805 tests réussis)
+
+- **Problème :** noté « pas encore » depuis D062 : un DIM sans assez de place répondait « Memory full » tout de suite, même quand des textes oubliés occupaient le haut de la mémoire (seuls les textes lançaient le ménage).
+- **Fait :** `RuntimeLibrary.cs`, module Array (`rt_arr_alloc_gc`) : pas la place -> ménage des textes (`rt_arr_gc` = rt_str_gc), puis on réessaie ; encore trop gros -> « Memory full ». Sans textes dans le programme, `rt_arr_gc` est un RET seul : `Z80Emitter.Fallback` (étiquette qui vaut une autre étiquette si aucun module ne la place).
+- **Tests :** `DimGcTests` (DIM de 20 Ko après 15 Ko de textes oubliés ; textes gardés intacts ; trop gros sans textes et après ménage : « Memory full »).
+
+
+## D277 : le test d'une boucle rend ses textes temporaires à chaque tour (10 déc. 2026) (jeu FELGON : « String expression too complex in 8020 » pendant l'attente d'ESPACE de la sauvegarde ; Validé le 10 déc. 2026 : 2810 tests réussis)
+
+- **Problème :** les fiches temporaires de textes (16 par instruction, D062) ne sont rendues qu'au début d'une instruction. Le test d'une boucle est refait à chaque tour sans repasser par là : `WHILE INKEY$<>" ":FOR ...:NEXT:WEND` (sur une ligne, corps sans textes) donnait « String expression too complex » au 17e tour.
+- **Fait :** `CodeGenerator.cs` (`ResetLoopTemps`) : avant le test de WHILE, UNTIL, DO WHILE / UNTIL, LOOP WHILE / UNTIL, si le test calcule des textes (fonction en $ ou +), les fiches temporaires sont rendues.
+- **Tests :** `LoopTempsTests` (les cinq sortes de boucles, 40 tours, sur une ligne et sur plusieurs).
+
 ---
 
 ## Notes de fin de session (modèle)
