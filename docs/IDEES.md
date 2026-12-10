@@ -82,3 +82,14 @@ Une idée par ligne, avec la date. Quand une idée est décidée, elle passe dan
 - **Affichage rapide du texte normal** (idée de l'utilisateur, 20 nov. 2026, après TYPO) : un écran plein en MODE 1 par PRINT prend plus de 3 secondes ; l'utilisateur a écrit une RSX plus rapide (MODE 0, 1 et 2). Commande FPRINT texte$ écrite (D175), puis **mise de côté** dans `essais\fprint\` : les nouvelles commandes viendront quand tout le reste sera terminé (choix de l'utilisateur).
 
 - **Simulateur Z80 complet pour les tests : fait (D176)** (idée de l'utilisateur, 21 nov. 2026) : MiniZ80 a été complété au fil des besoins ; mettre d'un coup toutes les instructions du Z80 (avec CB, ED, DD, FD, DDCB, FDCB) et tous les indicateurs (S, Z, H, P/V, N, C).
+
+## Fonctions pour savoir si un fichier ou une disquette est là (idée de l'utilisateur, 10 déc. 2026)
+
+- Exemples donnés par l'utilisateur : `IF FILE("fichier.bug")=0 THEN PRINT "fichier.bug non trouvé" ELSE LOAD "fichier.bug"`,
+  `IF DISK("A:")=0 THEN ...` (« ou quelque chose de ce genre »).
+- Venue du jeu FELGON : une mauvaise disquette donnait « FACE. not found » d'AMSDOS, puis l'arrêt du programme.
+- Piste technique (essayée dans FELGON, D274 à D277 et notes de `essais\felgon\PROCEDURE.md`) : commandes cachées d'AMSDOS
+  &84 (lire un secteur) et &81 (couper ses messages) : catalogue lu dans les secteurs, sans message ni arrêt.
+- Bonus possible : couper les messages d'AMSDOS pendant SAVE / OPENOUT et rendre l'erreur au programme (DERR).
+- Mots réservés : FILE et DISK à vérifier dans WinAPE (taper FILE=5) ; à décider avec l'utilisateur avant d'écrire.
+
